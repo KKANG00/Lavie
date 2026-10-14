@@ -1,0 +1,35 @@
+# 기획 문서 (로컬 전용)
+PRD.md
+
+# 비밀 키 · 로컬 설정 (Claude API 키 등)
+Secrets.xcconfig
+*.secrets.xcconfig
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# Xcode 사용자 설정
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# 빌드 산출물
+build/
+DerivedData/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.xcarchive
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Claude Code 로컬
+.claude/worktrees/
+.claude/settings.local.json
