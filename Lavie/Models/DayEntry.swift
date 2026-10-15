@@ -1,0 +1,130 @@
+//
+//  DayEntry.swift
+//  Lavie
+//
+
+import Foundation
+import SwiftData
+
+@Model
+final class DayEntry {
+    /// 그날 0시(기기 타임존). 하루 하나.
+    @Attribute(.unique) var date: Date
+    var summary: String?
+    var weather: Weather?
+    /// 하루 기분. 달력에 표시된다.
+    var mood: DayMood?
+    /// 그날의 음악
+    var song: Song?
+    var inputs: [RawInput]
+    @Relationship(deleteRule: .cascade, inverse: \Block.day)
+    var blocks: [Block]
+    var updatedAt: Date
+
+    init(date: Date) {
+        self.date = date.startOfDay
+        self.inputs = []
+        self.blocks = []
+        self.updatedAt = .now
+    }
+
+    func blocks(in slot: Slot) -> [Block] {
+        blocks
+            .filter { $0.slot == slot }
+            .sorted { ($0.approxMinutes ?? Int.max, $0.order) < ($1.approxMinutes ?? Int.max, $1.order) }
+    }
+
+    /// 시간순으로 정렬한 모든 블록
+    var orderedBlocks: [Block] {
+        Slot.allCases.flatMap { blocks(in: $0) }
+    }
+
+    func setMood(_ emoji: String) {
+        mood = DayMood(emoji: emoji, source: .user)
+        touch()
+    }
+
+    /// 시간순 장소 (같은 장소가 연달아 나오면 하나로)
+    var places: [Place] {
+        var result: [Place] = []
+        for place in orderedBlocks.compactMap(\.place) where result.last?.name != place.name {
+            result.append(place)
+        }
+        return result
+    }
+
+    var photos: [PhotoRef] {
+        orderedBlocks.flatMap(\.photos)
+    }
+
+    var foods: [String] {
+        blocks.compactMap(\.foodName)
+    }
+
+    var people: [Person] {
+        var seen = Set<String>()
+        return orderedBlocks.flatMap(\.people).filter { seen.insert($0.name).inserted }
+    }
+
+    var isEmpty: Bool {
+        blocks.isEmpty && inputs.isEmpty
+    }
+
+    func touch() {
+        updatedAt = .now
+    }
+}
+
+@Model
+final class Block {
+    var id: UUID
+    var slot: Slot
+    /// 대략 시각: 0시부터 분. "12:20" → 740
+    var approxMinutes: Int?
+    var kind: BlockKind
+    var text: String
+    var foodName: String?
+    var place: Place?
+    var people: [Person]
+    var photos: [PhotoRef]
+    var source: ValueSource
+    var needsReview: Bool
+    /// 같은 시간대 안에서 시각이 없을 때 쓰는 순서
+    var order: Int
+    var day: DayEntry?
+
+    init(
+        slot: Slot,
+        approxMinutes: Int? = nil,
+        kind: BlockKind? = nil,
+        text: String,
+        foodName: String? = nil,
+        place: Place? = nil,
+        people: [Person] = [],
+        photos: [PhotoRef] = [],
+        source: ValueSource = .user,
+        needsReview: Bool = false,
+        order: Int = 0
+    ) {
+        self.id = UUID()
+        self.slot = slot
+        self.approxMinutes = approxMinutes
+        self.kind = kind ?? slot.defaultKind
+        self.text = text
+        self.foodName = foodName
+        self.place = place
+        self.people = people
+        self.photos = photos
+        self.source = source
+        self.needsReview = needsReview
+        self.order = order
+    }
+
+    var timeText: String? {
+        approxMinutes.map(Self.format(minutes:))
+    }
+
+    static func format(minutes: Int) -> String {
+        String(format: "%02d:%02d", minutes / 60, minutes % 60)
+    }
+}

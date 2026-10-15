@@ -1,0 +1,109 @@
+//
+//  DayPatch.swift
+//  Lavie
+//
+//  AI 출력 형식. 하루 전체를 다시 쓰지 않고 "바뀐 것만" 받는다(토큰 절약).
+//  - 블록: add / update(바뀐 필드만) / remove. 기존 블록은 짧은 id(b1, b2…)로 가리킨다.
+//  - 하루 요약(기분 · 음악 · 날씨): 새 입력에서 드러났을 때만. 빈 값 = 그대로.
+//  - 사용자가 직접 고친 블록 · 기분 · 날씨는 AI가 덮어쓰지 않는다(적용 단계에서 막는다).
+//
+
+import Foundation
+import FoundationModels
+
+@Generable
+struct DayPatch {
+    @Guide(description: "하루 전체를 한 문장(60자 이내)으로 요약. 기존 블록 + 새 입력 기준")
+    var summary: String
+
+    /// 모델이 changes를 한두 개만 내고 끝내는 경우가 있어(실측) 먼저 개수를 세게 한다
+    @Guide(description: "새 입력에서 블록으로 만들거나 고칠 일의 개수")
+    var changeCount: Int = 0
+
+    @Guide(description: "새 입력에 나온 일마다 하나씩, changeCount개. 바뀌지 않은 기존 블록은 넣지 않는다")
+    var changes: [BlockChange]
+
+    @Guide(description: "하루 전체 기분을 나타내는 얼굴 이모지 하나. 새 입력으로 바뀌지 않으면 빈 문자열")
+    var mood: String = ""
+
+    @Guide(description: "말에 나온 그날의 노래 제목. 없으면 빈 문자열")
+    var songTitle: String = ""
+
+    @Guide(description: "그 노래의 가수. 모르면 빈 문자열")
+    var songArtist: String = ""
+
+    @Guide(description: "말 속에 날씨 언급이 있을 때만. 없으면 비운다")
+    var weather: PatchWeather?
+}
+
+/// 모든 필드를 필수로 둔다. 선택 필드는 모델이 자주 건너뛰어서(실측) 빈 값 = "없음/그대로"로 표현한다.
+@Generable
+struct BlockChange {
+    var action: PatchAction
+
+    @Guide(description: "update/remove면 기존 블록 id(예: b2), add면 빈 문자열")
+    var target: String = ""
+
+    var slot: PatchSlot = .afternoon
+
+    @Guide(description: "HH:mm. 말에 시각이 없으면 빈 문자열")
+    var time: String = ""
+
+    var kind: PatchKind = .activity
+
+    @Guide(description: "무엇을 했는지 한 줄(25자 이내). update에서 그대로면 빈 문자열")
+    var text: String = ""
+
+    @Guide(description: "먹거나 마신 것. 없으면 빈 문자열")
+    var food: String = ""
+
+    @Guide(description: "장소 이름(집 · 회사 포함). 없으면 빈 문자열")
+    var place: String = ""
+
+    @Guide(description: "함께한 사람 전체 목록. 없거나 그대로면 빈 배열")
+    var people: [String] = []
+}
+
+@Generable
+enum PatchAction {
+    case add, update, remove
+}
+
+@Generable
+enum PatchSlot {
+    case morning, lunch, afternoon, dinner, night
+
+    var slot: Slot {
+        switch self {
+        case .morning: .morning
+        case .lunch: .lunch
+        case .afternoon: .afternoon
+        case .dinner: .dinner
+        case .night: .night
+        }
+    }
+}
+
+@Generable
+enum PatchKind {
+    case activity, meal
+
+    var kind: BlockKind { self == .meal ? .meal : .activity }
+}
+
+@Generable
+enum PatchWeather {
+    case clear, partlyCloudy, cloudy, rain, snow, thunder, fog
+
+    var condition: WeatherCondition {
+        switch self {
+        case .clear: .clear
+        case .partlyCloudy: .partlyCloudy
+        case .cloudy: .cloudy
+        case .rain: .rain
+        case .snow: .snow
+        case .thunder: .thunder
+        case .fog: .fog
+        }
+    }
+}

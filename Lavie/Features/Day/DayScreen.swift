@@ -1,0 +1,355 @@
+//
+//  DayScreen.swift
+//  Lavie
+//
+//  하루 보기: 날짜 → 하루 요약(기분 · 날씨 · 음악) → (여행 날만) 경로 지도 → 한 줄 요약 → 시간대 섹션 5개 → 말로 덧붙이기
+//
+
+import SwiftData
+import SwiftUI
+
+/// 하루 탭: 날짜 이동 + 설정 진입
+struct DayTab: View {
+    @Environment(AppRouter.self) private var router
+    @State private var showSettings = false
+
+    var body: some View {
+        NavigationStack {
+            DayScreen(date: router.selectedDate) { offset in
+                withAnimation(.snappy) {
+                    router.selectedDate = router.selectedDate.adding(days: offset)
+                }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Text("라비")
+                        .font(LVFont.sans(17, .bold))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize()
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Button("이전 날", systemImage: "chevron.left") {
+                        router.selectedDate = router.selectedDate.adding(days: -1)
+                    }
+                    Button("다음 날", systemImage: "chevron.right") {
+                        router.selectedDate = router.selectedDate.adding(days: 1)
+                    }
+                    Button("설정", systemImage: "gearshape") { showSettings = true }
+                }
+            }
+            .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
+            .sheet(isPresented: $showSettings) { SettingsScreen() }
+        }
+    }
+}
+
+struct DayScreen: View {
+    let date: Date
+    /// 날짜 이동(스와이프). nil이면 고정된 하루(여행 상세에서 들어온 경우)
+    var onShiftDay: ((Int) -> Void)?
+    var showsTripLink = true
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(AppRouter.self) private var router
+    @Query private var entries: [DayEntry]
+    @Query(sort: \Trip.startDate) private var trips: [Trip]
+
+    @State private var showRecord = false
+    @State private var editTarget: BlockEditTarget?
+    @State private var showMoodPicker = false
+    @State private var showSongEditor = false
+    @State private var showMap = false
+    @State private var showTripSheet = false
+    @State private var collapsed: Set<Slot> = []
+
+    init(date: Date, showsTripLink: Bool = true, onShiftDay: ((Int) -> Void)? = nil) {
+        self.date = date.startOfDay
+        self.showsTripLink = showsTripLink
+        self.onShiftDay = onShiftDay
+        let day = date.startOfDay
+        _entries = Query(filter: #Predicate<DayEntry> { $0.date == day })
+    }
+
+    private var entry: DayEntry? { entries.first }
+    private var trip: Trip? { trips.first { $0.contains(date) } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                if let entry, !entry.blocks.isEmpty {
+                    DaySummaryCard(entry: entry, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
+                    // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
+                    if trip != nil { routeCard(entry) }
+                    summaryCard(entry)
+                    ForEach(Slot.allCases) { slot in
+                        SlotSection(
+                            slot: slot,
+                            blocks: entry.blocks(in: slot),
+                            isCollapsed: collapsed.contains(slot),
+                            onToggle: { toggle(slot) },
+                            onEdit: { editTarget = .existing($0) },
+                            onAdd: { editTarget = .new(slot) },
+                            onMove: { move($0, to: $1) },
+                            onDelete: { delete($0) }
+                        )
+                    }
+                } else {
+                    emptyDay
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .background(Theme.background)
+        .safeAreaInset(edge: .bottom) { bottomBar }
+        .simultaneousGesture(swipeToChangeDay)
+        .navigationBarTitleDisplayMode(.inline)
+        #if DEBUG
+        .onAppear {
+            // 시뮬레이터 확인용: -LVRecord YES
+            if UserDefaults.standard.bool(forKey: "LVRecord"), onShiftDay != nil { showRecord = true }
+        }
+        #endif
+        .fullScreenCover(isPresented: $showRecord) {
+            RecordScreen(date: date)
+        }
+        .sheet(item: $editTarget) { target in
+            BlockEditSheet(target: target, date: date)
+        }
+        .sheet(isPresented: $showMoodPicker) {
+            if let entry {
+                MoodPickerSheet(entry: entry)
+                    .presentationDetents([.height(300)])
+            }
+        }
+        .sheet(isPresented: $showSongEditor) {
+            if let entry {
+                SongEditSheet(entry: entry)
+                    .presentationDetents([.medium])
+            }
+        }
+        .sheet(isPresented: $showMap) {
+            RouteMapSheet(title: date.koString("M월 d일 다닌 곳"), stops: RouteStop.stops(for: entry?.places ?? []))
+        }
+        .sheet(isPresented: $showTripSheet) {
+            TripEditSheet(trip: nil, defaultStart: date)
+        }
+    }
+
+    // MARK: - Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(date.koString("M월 d일 EEEE"))
+                    .font(LVFont.sans(26, .bold))
+                    .foregroundStyle(Theme.ink)
+                Spacer()
+                if !date.isToday, onShiftDay != nil {
+                    Button("오늘") { router.selectedDate = Date.now.startOfDay }
+                        .font(LVFont.sans(13, .semibold))
+                        .foregroundStyle(Theme.ink2)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Theme.chip, in: .capsule)
+                }
+            }
+            if let entry, !entry.places.isEmpty {
+                Text(routeSubtitle(entry))
+                    .font(LVFont.sans(14))
+                    .foregroundStyle(Theme.muted)
+            }
+            if let trip {
+                tripBadge(trip)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private func tripBadge(_ trip: Trip) -> some View {
+        let label = HStack(spacing: 6) {
+            Text(trip.displayEmoji)
+            Text(trip.title).font(LVFont.sans(13, .semibold))
+            Text("Day \(trip.dayNumber(of: date) ?? 1)").font(LVFont.mono(12, .medium))
+            if showsTripLink {
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+            }
+        }
+        .foregroundStyle(Theme.tripColor(trip))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(Theme.tripColor(trip).opacity(0.1), in: .capsule)
+
+        if showsTripLink {
+            NavigationLink(value: trip) { label }
+                .accessibilityLabel("\(trip.title) 여행 보기")
+        } else {
+            label
+        }
+    }
+
+    @ViewBuilder
+    private func routeCard(_ entry: DayEntry) -> some View {
+        let stops = RouteStop.stops(for: entry.places)
+        if !stops.isEmpty {
+            VStack(spacing: 0) {
+                RouteMap(stops: stops, showsLabels: false)
+                    .frame(height: 170)
+                    .allowsHitTesting(false)
+                HStack {
+                    Text("다닌 곳 \(Set(entry.places.map(\.name)).count)곳")
+                        .font(LVFont.sans(13))
+                        .foregroundStyle(Theme.ink2)
+                    Spacer()
+                    Button("지도 크게 보기") { showMap = true }
+                        .font(LVFont.sans(13, .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 12)
+            }
+            .background(Theme.card)
+            .clipShape(.rect(cornerRadius: Theme.radius))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
+        }
+    }
+
+    @ViewBuilder
+    private func summaryCard(_ entry: DayEntry) -> some View {
+        if let summary = entry.summary {
+            VStack(alignment: .leading, spacing: 10) {
+                TagLabel(text: "AI 한 줄 요약")
+                Text(summary)
+                    .font(LVFont.sans(16))
+                    .lineSpacing(5)
+                    .foregroundStyle(Theme.ink)
+            }
+            .card()
+        }
+    }
+
+    private var emptyDay: some View {
+        VStack(spacing: 16) {
+            EmptyStateCard(
+                icon: "waveform",
+                title: date.isToday ? "오늘 하루를 말해보세요" : "이날은 기록이 없어요",
+                message: "있었던 일을 1~2분 편하게 말하면\n시간대별로 정리해 드릴게요."
+            )
+            if trip == nil {
+                Button {
+                    showTripSheet = true
+                } label: {
+                    Label("이날로 여행 만들기", systemImage: "suitcase")
+                        .font(LVFont.sans(14, .semibold))
+                        .foregroundStyle(Theme.ink2)
+                }
+            }
+        }
+        .padding(.top, 24)
+    }
+
+    private var bottomBar: some View {
+        let hasContent = !(entry?.blocks.isEmpty ?? true)
+        return HStack(spacing: 10) {
+            Button {
+                showRecord = true
+            } label: {
+                Label(hasContent ? "말로 덧붙이기" : "말로 기록하기", systemImage: "mic")
+            }
+            .buttonStyle(PrimaryButtonStyle())
+
+            if hasContent {
+                Menu {
+                    if trip == nil {
+                        Button("여행에 추가", systemImage: "suitcase") { showTripSheet = true }
+                    }
+                    Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
+                        .disabled(true)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 54, height: 54)
+                        .background(Theme.card, in: .circle)
+                        .overlay(Circle().stroke(Theme.border))
+                }
+                .accessibilityLabel("더 보기")
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background {
+            LinearGradient(colors: [Theme.background.opacity(0), Theme.background], startPoint: .top, endPoint: .center)
+                .ignoresSafeArea()
+        }
+    }
+
+    // MARK: - Actions
+
+    private var swipeToChangeDay: some Gesture {
+        DragGesture(minimumDistance: 30)
+            .onEnded { value in
+                guard let onShiftDay else { return }
+                let dx = value.translation.width, dy = value.translation.height
+                guard abs(dx) > 80, abs(dx) > abs(dy) * 2 else { return }
+                onShiftDay(dx < 0 ? 1 : -1)
+            }
+    }
+
+    private func routeSubtitle(_ entry: DayEntry) -> String {
+        let places = entry.places
+        var parts: [String] = []
+        // 출발지 → 가장 늦게 들른 다른 곳 (집 → … → 집이면 마지막 외출지)
+        if let first = places.first?.name, let last = places.last(where: { $0.name != first })?.name {
+            parts.append("\(first) → \(last)")
+        }
+        parts.append("장소 \(Set(places.map(\.name)).count)곳")
+        if !entry.photos.isEmpty { parts.append("사진 \(entry.photos.count)장") }
+        return parts.joined(separator: " · ")
+    }
+
+    private func toggle(_ slot: Slot) {
+        withAnimation(.snappy) {
+            if collapsed.contains(slot) { collapsed.remove(slot) } else { collapsed.insert(slot) }
+        }
+    }
+
+    private func move(_ block: Block, to slot: Slot) {
+        withAnimation(.snappy) {
+            block.slot = slot
+            block.source = .user
+            entry?.touch()
+        }
+    }
+
+    private func delete(_ block: Block) {
+        withAnimation(.snappy) {
+            entry?.blocks.removeAll { $0.id == block.id }
+            modelContext.delete(block)
+            entry?.touch()
+        }
+    }
+}
+
+enum BlockEditTarget: Identifiable {
+    case existing(Block)
+    case new(Slot)
+
+    var id: String {
+        switch self {
+        case .existing(let block): block.id.uuidString
+        case .new(let slot): "new-\(slot.rawValue)"
+        }
+    }
+}
+
+#Preview {
+    NavigationStack {
+        DayScreen(date: .now)
+    }
+    .environment(AppRouter())
+    .modelContainer(SampleData.previewContainer)
+}

@@ -1,0 +1,145 @@
+//
+//  SettingsScreen.swift
+//  Lavie
+//
+//  권한 상태 · 날씨 자동 채우기 · 데이터 · 개발용
+//
+
+import AVFoundation
+import CoreLocation
+import Photos
+import Speech
+import SwiftData
+import SwiftUI
+
+struct SettingsScreen: View {
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+    @AppStorage("weatherAutoFill") private var weatherAutoFill = true
+    @State private var confirmReset = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    PermissionRow(title: "마이크", icon: "mic", status: microphoneStatus)
+                    PermissionRow(title: "음성 인식", icon: "waveform", status: speechStatus)
+                    PermissionRow(title: "사진", icon: "photo.on.rectangle", status: photoStatus)
+                    PermissionRow(title: "위치 (선택)", icon: "location", status: locationStatus)
+                    Button("설정 앱에서 바꾸기") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                    }
+                } header: {
+                    Text("권한")
+                } footer: {
+                    Text("사진 원본은 밖으로 보내지 않아요. 촬영 시각 · 대략적인 위치만 정리에 써요.")
+                }
+
+                Section {
+                    Toggle("날씨 자동 채우기", isOn: $weatherAutoFill)
+                } footer: {
+                    Text("말 속에 날씨 언급이 없으면 그날 날짜 · 위치로 날씨를 찾아 채워요.")
+                }
+
+                Section("데이터") {
+                    LabeledContent("저장 위치", value: "이 기기")
+                    Button("데이터 내보내기 (이후)") {}.disabled(true)
+                }
+
+                #if DEBUG
+                Section("개발용") {
+                    Button("샘플 데이터 다시 넣기") {
+                        SampleData.deleteAll(in: modelContext)
+                        SampleData.seed(into: modelContext)
+                    }
+                    Button("모든 데이터 지우기", role: .destructive) { confirmReset = true }
+                }
+                #endif
+
+                Section {
+                    LabeledContent("버전", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")
+                }
+            }
+            .navigationTitle("설정")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("완료") { dismiss() }
+                }
+            }
+            .confirmationDialog("하루 기록과 여행을 모두 지울까요?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("모두 지우기", role: .destructive) { SampleData.deleteAll(in: modelContext) }
+            }
+        }
+    }
+
+    private var microphoneStatus: PermissionStatus {
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted: .granted
+        case .denied: .denied
+        default: .notDetermined
+        }
+    }
+
+    private var speechStatus: PermissionStatus {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: .granted
+        case .denied, .restricted: .denied
+        default: .notDetermined
+        }
+    }
+
+    private var photoStatus: PermissionStatus {
+        switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
+        case .authorized: .granted
+        case .limited: .limited
+        case .denied, .restricted: .denied
+        default: .notDetermined
+        }
+    }
+
+    private var locationStatus: PermissionStatus {
+        switch CLLocationManager().authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways: .granted
+        case .denied, .restricted: .denied
+        default: .notDetermined
+        }
+    }
+}
+
+enum PermissionStatus {
+    case granted, limited, denied, notDetermined
+
+    var label: String {
+        switch self {
+        case .granted: "허용됨"
+        case .limited: "일부 허용"
+        case .denied: "거부됨"
+        case .notDetermined: "아직 묻지 않음"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .granted: Color(hex: 0x2E7D4F)
+        case .limited: Color(hex: 0x7A5600)
+        case .denied: Theme.record
+        case .notDetermined: Theme.muted
+        }
+    }
+}
+
+private struct PermissionRow: View {
+    let title: String
+    let icon: String
+    let status: PermissionStatus
+
+    var body: some View {
+        LabeledContent {
+            Text(status.label).foregroundStyle(status.color)
+        } label: {
+            Label(title, systemImage: icon)
+        }
+    }
+}

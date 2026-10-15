@@ -1,0 +1,124 @@
+//
+//  DayParser.swift
+//  Lavie
+//
+//  원문 → DayPatch. 3단계에서 Claude for Foundation Models(`LanguageModelSession` + `DayPatch`) 구현을 붙인다.
+//
+
+import Foundation
+import SwiftData
+
+@MainActor
+protocol DayParser {
+    func parse(_ context: DayContext) async throws -> DayPatch
+}
+
+/// 화면 작업용 가짜 파서. 데모 원문이면 샘플 하루를, 아니면 문장 하나를 블록 하나로 만든다.
+struct MockDayParser: DayParser {
+    func parse(_ context: DayContext) async throws -> DayPatch {
+        try await Task.sleep(for: .seconds(1.2))
+        let input = context.prompt.components(separatedBy: "[새 입력]\n").last ?? ""
+        if input.contains("성수 카페") {
+            return SampleData.demoPatch
+        }
+        let sentences = input
+            .split(whereSeparator: { ".!?\n".contains($0) })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+        let slot = PatchSlot.from(Slot.from(minutes: Date.now.minutesOfDay))
+        return DayPatch(
+            summary: sentences.first ?? "",
+            changes: sentences.map { BlockChange(action: .add, slot: slot, text: $0) }
+        )
+    }
+}
+
+/// 장소 이름 → 좌표. 5단계에서 MKLocalSearch 구현으로 바꾼다.
+@MainActor
+protocol PlaceResolver {
+    func resolve(_ name: String) -> Place
+}
+
+/// 샘플 장소만 좌표를 알고, 나머지는 "확인 필요"
+struct SamplePlaceResolver: PlaceResolver {
+    func resolve(_ name: String) -> Place {
+        SampleData.knownPlaces.first { $0.name == name } ?? Place(name: name, confirmed: false)
+    }
+}
+
+enum DayComposer {
+    /// DayPatch를 하루에 적용한다. 사용자가 고친 값(source == .user)은 건드리지 않는다.
+    static func apply(_ patch: DayPatch, to entry: DayEntry, context: DayContext, resolver: PlaceResolver) {
+        if !patch.summary.isEmpty {
+            entry.summary = patch.summary
+        }
+
+        var nextOrder = (entry.blocks.map(\.order).max() ?? -1) + 1
+        for change in patch.changes {
+            switch change.action {
+            case .add:
+                guard !change.text.isEmpty else { continue }
+                let block = Block(slot: change.slot.slot, kind: change.kind.kind, text: change.text, source: .ai, order: nextOrder)
+                nextOrder += 1
+                update(block, with: change, resolver: resolver)
+                entry.blocks.append(block)
+
+            case .update:
+                guard let block = context.blocksByID[change.target], block.source != .user else { continue }
+                if !change.text.isEmpty { block.text = change.text }
+                // update에서 slot · kind는 항상 오므로 그대로 반영한다
+                block.slot = change.slot.slot
+                block.kind = change.kind.kind
+                update(block, with: change, resolver: resolver)
+
+            case .remove:
+                guard let block = context.blocksByID[change.target], block.source != .user else { continue }
+                entry.blocks.removeAll { $0.id == block.id }
+                block.modelContext?.delete(block)
+            }
+        }
+
+        if !patch.mood.isEmpty, entry.mood?.source != .user {
+            entry.mood = DayMood(emoji: patch.mood, source: .ai)
+        }
+
+        if !patch.songTitle.isEmpty, entry.song?.source != .user {
+            entry.song = Song(title: patch.songTitle, artist: patch.songArtist.isEmpty ? nil : patch.songArtist, source: .ai)
+        }
+
+        if let weather = patch.weather, entry.weather?.source != .user {
+            entry.weather = Weather(condition: weather.condition, source: .ai, locationName: entry.weather?.locationName)
+        }
+        entry.touch()
+    }
+
+    /// add · update 공통: 빈 값은 "그대로"
+    private static func update(_ block: Block, with change: BlockChange, resolver: PlaceResolver) {
+        if let minutes = minutes(from: change.time) { block.approxMinutes = minutes }
+        if !change.food.isEmpty { block.foodName = change.food }
+        if !change.people.isEmpty { block.people = change.people.map(Person.init(name:)) }
+        if !change.place.isEmpty, block.place?.name != change.place {
+            block.place = resolver.resolve(change.place)
+        }
+        block.needsReview = block.place?.confirmed == false
+    }
+
+    /// "12:20" → 740
+    static func minutes(from text: String) -> Int? {
+        let parts = text.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, (0..<24).contains(parts[0]), (0..<60).contains(parts[1]) else { return nil }
+        return parts[0] * 60 + parts[1]
+    }
+}
+
+extension PatchSlot {
+    static func from(_ slot: Slot) -> PatchSlot {
+        switch slot {
+        case .morning: .morning
+        case .lunch: .lunch
+        case .afternoon: .afternoon
+        case .dinner: .dinner
+        case .night: .night
+        }
+    }
+}

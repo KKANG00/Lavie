@@ -1,0 +1,152 @@
+//
+//  SampleData.swift
+//  Lavie
+//
+//  화면 작업 · 프리뷰 · 데모용 샘플. 디자인 시안의 하루 + 지난 부산 여행 + 예정 도쿄 여행.
+//
+
+import Foundation
+import SwiftData
+
+enum SampleData {
+    static let demoTranscript = "오늘 늦잠 자고 아홉 시 넘어서 일어났어. 동네 한 바퀴 걷다가 성수 카페에서 플랫화이트 마셨고, 점심은 회사 앞 기사식당에서 제육볶음. 오후엔 회의만 세 개라 좀 지쳤는데, 저녁에 민지랑 준호 만나서 을지로에서 노가리에 맥주 마셨어. 집 와서 영화 한 편 보고 잠. 오늘 출근길엔 아이유 밤편지만 계속 들었어."
+
+    static let demoEntities: [TranscriptEntity] = [
+        .init(text: "성수 카페", kind: .place),
+        .init(text: "회사 앞 기사식당", kind: .place),
+        .init(text: "을지로", kind: .place),
+        .init(text: "집", kind: .place),
+        .init(text: "플랫화이트", kind: .food),
+        .init(text: "제육볶음", kind: .food),
+        .init(text: "노가리에 맥주", kind: .food),
+        .init(text: "민지", kind: .person),
+        .init(text: "준호", kind: .person),
+        .init(text: "밤편지", kind: .music),
+    ]
+
+    static let home = Place(name: "집", latitude: 37.5446, longitude: 127.0592)
+    static let cafe = Place(name: "성수 카페", latitude: 37.5427, longitude: 127.0560)
+    static let lunch = Place(name: "회사 앞 기사식당", latitude: 37.5608, longitude: 127.0386)
+    static let office = Place(name: "회사", latitude: 37.5615, longitude: 127.0370)
+    static let euljiro = Place(name: "을지로 노가리 골목", latitude: 37.5661, longitude: 126.9917)
+
+    static let knownPlaces = [home, cafe, lunch, office, euljiro]
+
+    static var demoPatch: DayPatch {
+        DayPatch(
+            summary: "늦잠 자고 성수에서 느긋한 아침. 회의로 지친 오후를 지나, 저녁엔 민지·준호와 을지로에서 노가리에 맥주.",
+            changes: [
+                BlockChange(action: .add, slot: .morning, time: "09:10", kind: .activity, text: "늦잠 자고 동네 한 바퀴 산책", place: "집"),
+                BlockChange(action: .add, slot: .morning, time: "10:40", kind: .activity, text: "성수 카페에서 플랫화이트", food: "플랫화이트", place: "성수 카페"),
+                BlockChange(action: .add, slot: .lunch, time: "12:20", kind: .meal, text: "제육볶음 정식", food: "제육볶음", place: "회사 앞 기사식당", people: ["팀 동료"]),
+                BlockChange(action: .add, slot: .afternoon, time: "13:30", kind: .activity, text: "회의 3개 연달아, 기획서 마무리", place: "회사"),
+                BlockChange(action: .add, slot: .dinner, time: "19:20", kind: .meal, text: "노가리 + 생맥주", food: "노가리", place: "을지로 노가리 골목", people: ["민지", "준호"]),
+                BlockChange(action: .add, slot: .night, time: "22:00", kind: .activity, text: "집에서 영화 한 편 보고 잠", place: "집"),
+            ],
+            mood: "🥰",
+            songTitle: "밤편지",
+            songArtist: "아이유"
+        )
+    }
+
+    // MARK: - Seed
+
+    static func seed(into context: ModelContext, today: Date = .now) {
+        let today = today.startOfDay
+
+        // 오늘: 디자인 시안의 하루
+        let day = DayEntry(date: today)
+        context.insert(day)
+        day.inputs = [RawInput(createdAt: .now, kind: .voice, text: demoTranscript, audioDuration: 42)]
+        day.weather = Weather(condition: .clear, tempHigh: 18, tempLow: 9, source: .api, locationName: "서울")
+        let dayContext = DayContext.make(date: today, entry: day, newInput: demoTranscript, photos: [])
+        DayComposer.apply(demoPatch, to: day, context: dayContext, resolver: SamplePlaceResolver())
+        attachPhotos(to: day, minutes: [
+            "성수 카페에서 플랫화이트": [10 * 60 + 42],
+            "제육볶음 정식": [12 * 60 + 31],
+            "노가리 + 생맥주": [19 * 60 + 34, 20 * 60 + 5],
+        ])
+
+        // 최근 며칠
+        addSimpleDay(context, today.adding(days: -1), mood: "😊", weather: .partlyCloudy, summary: "연남동 산책하고 친구랑 파스타.", blocks: [
+            Block(slot: .afternoon, approxMinutes: 15 * 60, text: "연남동 경의선숲길 산책", place: Place(name: "경의선숲길", latitude: 37.5600, longitude: 126.9250)),
+            Block(slot: .dinner, approxMinutes: 19 * 60, text: "생면 파스타", foodName: "파스타", place: Place(name: "연남동 파스타집", latitude: 37.5627, longitude: 126.9236), people: [Person(name: "민지")]),
+        ])
+        addSimpleDay(context, today.adding(days: -2), mood: "😮‍💨", weather: .rain, summary: "비 와서 하루 종일 집. 밀린 빨래와 정리.", blocks: [
+            Block(slot: .afternoon, text: "밀린 빨래, 방 정리", place: home),
+        ])
+        addSimpleDay(context, today.adding(days: -4), mood: "🤩", weather: .clear, summary: "한강에서 자전거 타고 치맥.", blocks: [
+            Block(slot: .afternoon, approxMinutes: 16 * 60, text: "뚝섬 한강공원 자전거", place: Place(name: "뚝섬한강공원", latitude: 37.5295, longitude: 127.0695)),
+            Block(slot: .dinner, approxMinutes: 19 * 60, text: "한강 치맥", foodName: "치킨", place: Place(name: "뚝섬한강공원", latitude: 37.5295, longitude: 127.0695), people: [Person(name: "준호")]),
+        ])
+
+        // 지난 여행: 부산 2박 3일 (3일째는 기록 없음)
+        let busanStart = today.adding(days: -10)
+        context.insert(Trip(title: "부산 2박 3일", emoji: "🌊", startDate: busanStart, endDate: busanStart.adding(days: 2)))
+        let busan1 = addSimpleDay(context, busanStart, mood: "🤩", weather: .clear, summary: "KTX 타고 부산 도착. 돼지국밥 먹고 해운대 바다.", blocks: [
+            Block(slot: .morning, approxMinutes: 10 * 60 + 30, text: "KTX로 부산역 도착", place: Place(name: "부산역", latitude: 35.1151, longitude: 129.0415)),
+            Block(slot: .lunch, approxMinutes: 12 * 60 + 10, text: "돼지국밥", foodName: "돼지국밥", place: Place(name: "초량 돼지국밥", latitude: 35.1175, longitude: 129.0390), people: [Person(name: "민지")]),
+            Block(slot: .afternoon, approxMinutes: 15 * 60, text: "해운대 해변 산책", place: Place(name: "해운대해수욕장", latitude: 35.1587, longitude: 129.1604), people: [Person(name: "민지")]),
+            Block(slot: .dinner, approxMinutes: 19 * 60, text: "해운대 시장 떡볶이 · 어묵", foodName: "떡볶이", place: Place(name: "해운대시장", latitude: 35.1622, longitude: 129.1636), people: [Person(name: "민지")]),
+        ])
+        attachPhotos(to: busan1, minutes: ["돼지국밥": [12 * 60 + 15], "해운대 해변 산책": [15 * 60 + 5, 15 * 60 + 40]])
+        let busan2 = addSimpleDay(context, busanStart.adding(days: 1), mood: "🥰", weather: .partlyCloudy, summary: "감천문화마을 골목 구경, 자갈치에서 회, 밤엔 광안대교.", blocks: [
+            Block(slot: .morning, approxMinutes: 10 * 60, text: "감천문화마을 골목 구경", place: Place(name: "감천문화마을", latitude: 35.0975, longitude: 129.0106), people: [Person(name: "민지")]),
+            Block(slot: .lunch, approxMinutes: 13 * 60, text: "자갈치시장 모둠회", foodName: "모둠회", place: Place(name: "자갈치시장", latitude: 35.0967, longitude: 129.0306), people: [Person(name: "민지")]),
+            Block(slot: .night, approxMinutes: 21 * 60, text: "광안리에서 광안대교 야경", place: Place(name: "광안리해수욕장", latitude: 35.1532, longitude: 129.1186), people: [Person(name: "민지")]),
+        ])
+        attachPhotos(to: busan2, minutes: ["감천문화마을 골목 구경": [10 * 60 + 20], "자갈치시장 모둠회": [13 * 60 + 5], "광안리에서 광안대교 야경": [21 * 60 + 10]])
+
+        // 예정 여행
+        let tokyoStart = today.adding(days: 20)
+        context.insert(Trip(title: "도쿄 3박 4일", emoji: "🗼", startDate: tokyoStart, endDate: tokyoStart.adding(days: 3)))
+
+        try? context.save()
+    }
+
+    @discardableResult
+    private static func addSimpleDay(_ context: ModelContext, _ date: Date, mood: String, weather: WeatherCondition, summary: String, blocks: [Block]) -> DayEntry {
+        let day = DayEntry(date: date)
+        context.insert(day)
+        day.summary = summary
+        day.weather = Weather(condition: weather, tempHigh: 20, tempLow: 12, source: .api, locationName: nil)
+        for (i, block) in blocks.enumerated() {
+            block.order = i
+            block.source = .ai
+            day.blocks.append(block)
+        }
+        day.mood = DayMood(emoji: mood, source: .ai)
+        return day
+    }
+
+    private static func attachPhotos(to day: DayEntry, minutes: [String: [Int]]) {
+        for block in day.blocks {
+            guard let list = minutes[block.text] else { continue }
+            block.photos = list.map { m in
+                PhotoRef(
+                    localIdentifier: "sample-\(UUID().uuidString)",
+                    takenAt: day.date.addingTimeInterval(TimeInterval(m * 60)),
+                    latitude: block.place?.latitude,
+                    longitude: block.place?.longitude
+                )
+            }
+        }
+    }
+
+    static func deleteAll(in context: ModelContext) {
+        try? context.delete(model: Block.self)
+        try? context.delete(model: DayEntry.self)
+        try? context.delete(model: Trip.self)
+        try? context.save()
+    }
+
+    /// 프리뷰용 메모리 컨테이너
+    static var previewContainer: ModelContainer {
+        let container = try! ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        seed(into: container.mainContext)
+        return container
+    }
+}

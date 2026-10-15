@@ -1,0 +1,66 @@
+//
+//  ClaudeParserTests.swift
+//  LavieTests
+//
+//  실제 Claude API를 부른다. Secrets.plist에 키가 없으면 건너뛴다.
+//
+
+import Foundation
+import SwiftData
+import Testing
+@testable import Lavie
+
+@MainActor
+@Suite(.enabled(if: Secrets.anthropicAPIKey != nil))
+struct ClaudeParserTests {
+    /// 시뮬레이터 프로세스는 Mac 파일시스템에 쓸 수 있다. 결과 확인용 로그.
+    private func log(_ items: Any...) {
+        let line = items.map { "\($0)" }.joined(separator: " ") + "\n"
+        let url = URL(fileURLWithPath: "/tmp/claude-501/claude_probe.log")
+        if let handle = try? FileHandle(forWritingTo: url) {
+            handle.seekToEndOfFile(); handle.write(line.data(using: .utf8)!); try? handle.close()
+        } else {
+            try? line.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+
+    @Test func organizeThenAppend() async throws {
+        let container = try ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let date = Date.now.startOfDay
+        let entry = DayEntry(date: date)
+        container.mainContext.insert(entry)
+        var parser = ClaudeDayParser(apiKey: Secrets.anthropicAPIKey!)
+        let started = Date.now
+        parser.onUsage = { log("── 토큰", $0) }
+        defer { log("소요", Date.now.timeIntervalSince(started)) }
+        parser.onRawResponse = { log("── RAW", $0.prefix(300)) }
+
+
+        // 1) 하루 정리
+        let first = DayContext.make(date: date, entry: entry, newInput: SampleData.demoTranscript, photos: [])
+        let patch1 = try await parser.parse(first)
+        DayComposer.apply(patch1, to: entry, context: first, resolver: SamplePlaceResolver())
+        log("── 1차 프롬프트\n\(first.prompt)\n── 결과 요약: \(entry.summary ?? "-")")
+        entry.orderedBlocks.forEach { log(DayContext.line(id: "-", block: $0)) }
+        log("기분:", entry.mood?.emoji ?? "-", "음악:", entry.song?.displayText ?? "-")
+        #expect(entry.song?.title.contains("밤편지") == true)
+        #expect(entry.mood != nil)
+        #expect(entry.blocks.count >= 4)
+
+        // 2) 덧붙이기: 기존 블록 보충 + 새 일
+        let before = entry.blocks.count
+        let second = DayContext.make(date: date, entry: entry, newInput: "아 저녁에 수진이도 왔었어. 그리고 자기 전에 비가 엄청 왔어.", photos: [])
+        let patch2 = try await parser.parse(second)
+        log("── 2차 프롬프트\n\(second.prompt)\n── 2차 changes")
+        patch2.changes.forEach { log($0.action, $0.target ?? "-", $0.text ?? "", $0.people ?? []) }
+        log("날씨:", String(describing: patch2.weather))
+        DayComposer.apply(patch2, to: entry, context: second, resolver: SamplePlaceResolver())
+        entry.orderedBlocks.forEach { log(DayContext.line(id: "-", block: $0)) }
+
+        #expect(entry.blocks.flatMap(\.people).contains { $0.name.contains("수진") })
+        #expect(entry.blocks.count <= before + 1, "수진은 기존 저녁 블록 update여야 한다")
+    }
+}

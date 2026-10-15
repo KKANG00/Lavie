@@ -33,3 +33,6 @@ DerivedData/
 # Claude Code 로컬
 .claude/worktrees/
 .claude/settings.local.json
+
+# Claude API 키 plist (예시: Config/Secrets.example.plist)
+Lavie/Config/Secrets.plist

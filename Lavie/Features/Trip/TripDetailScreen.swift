@@ -1,0 +1,239 @@
+//
+//  TripDetailScreen.swift
+//  Lavie
+//
+//  여행 모아보기: 전체 경로 지도 → 통계 → 날짜별 카드 → 사진
+//
+
+import SwiftData
+import SwiftUI
+
+struct TripDetailScreen: View {
+    @Bindable var trip: Trip
+    @Query(sort: \DayEntry.date) private var allEntries: [DayEntry]
+    @State private var showEdit = false
+    @State private var showMap = false
+
+    /// 여행 기간이 편집으로 바뀔 수 있어 메모리에서 거른다 (데이터가 작음)
+    private var entries: [DayEntry] {
+        allEntries.filter { trip.contains($0.date) && !$0.blocks.isEmpty }
+    }
+
+    private var entriesByDate: [Date: DayEntry] {
+        Dictionary(entries.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private var stops: [RouteStop] {
+        trip.days.enumerated().flatMap { index, day in
+            RouteStop.stops(for: entriesByDate[day]?.places ?? [], group: index, color: Theme.dayColor(index))
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                if !stops.isEmpty { mapCard }
+                if !entries.isEmpty { stats }
+                dayCards
+                photos
+            }
+            .padding(16)
+        }
+        .background(Theme.background)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("편집") { showEdit = true }
+            }
+        }
+        .sheet(isPresented: $showEdit) { TripEditSheet(trip: trip, defaultStart: trip.startDate) }
+        .sheet(isPresented: $showMap) { RouteMapSheet(title: trip.title, stops: stops) }
+    }
+
+    // MARK: - Sections
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(trip.displayEmoji).font(.system(size: 40))
+            Text(trip.title)
+                .font(LVFont.sans(26, .bold))
+                .foregroundStyle(Theme.ink)
+            HStack(spacing: 4) {
+                Text(trip.rangeText).font(LVFont.mono(13))
+                Text("· \(trip.durationText)").font(LVFont.sans(13))
+            }
+            .foregroundStyle(Theme.muted)
+        }
+    }
+
+    private var mapCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            RouteMap(stops: stops, showsLabels: false)
+                .frame(height: 220)
+                .allowsHitTesting(false)
+            VStack(alignment: .leading, spacing: 10) {
+                FlowLayout(spacing: 8) {
+                    ForEach(Array(trip.days.enumerated()), id: \.offset) { index, day in
+                        if entriesByDate[day] != nil {
+                            HStack(spacing: 5) {
+                                Circle().fill(Theme.dayColor(index)).frame(width: 8, height: 8)
+                                Text("Day \(index + 1)").font(LVFont.mono(11, .medium)).foregroundStyle(Theme.ink2)
+                            }
+                        }
+                    }
+                }
+                HStack {
+                    Text("다닌 곳 \(Set(stops.map(\.name)).count)곳")
+                        .font(LVFont.sans(13))
+                        .foregroundStyle(Theme.ink2)
+                    Spacer()
+                    Button("지도 크게 보기") { showMap = true }
+                        .font(LVFont.sans(13, .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
+            .padding(14)
+        }
+        .background(Theme.card)
+        .clipShape(.rect(cornerRadius: Theme.radius))
+        .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
+    }
+
+    private var stats: some View {
+        let places = Set(entries.flatMap(\.places).map(\.name)).count
+        let foods = entries.flatMap(\.foods).count
+        var seen = Set<String>()
+        let people = entries.flatMap(\.people).filter { seen.insert($0.name).inserted }
+        let photoCount = entries.flatMap(\.photos).count
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                StatTile(value: "\(places)", label: "장소", bg: Theme.placeBg, fg: Theme.placeFg)
+                StatTile(value: "\(foods)", label: "음식", bg: Theme.foodBg, fg: Theme.foodFg)
+                StatTile(value: "\(people.count)", label: "사람", bg: Theme.personBg, fg: Theme.personFg)
+                StatTile(value: "\(photoCount)", label: "사진", bg: Theme.chip, fg: Theme.ink2)
+            }
+            if !people.isEmpty {
+                HStack(spacing: 6) {
+                    Text("함께한 사람").font(LVFont.sans(12)).foregroundStyle(Theme.muted)
+                    ForEach(people, id: \.self) { EntityChip(kind: .person, text: $0.name) }
+                }
+            }
+        }
+    }
+
+    private var dayCards: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "날짜별 기록", trailing: "\(entries.count)/\(trip.dayCount)일")
+            ForEach(Array(trip.days.enumerated()), id: \.offset) { index, day in
+                NavigationLink {
+                    DayScreen(date: day, showsTripLink: false)
+                } label: {
+                    TripDayCard(index: index, date: day, entry: entriesByDate[day])
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var photos: some View {
+        let all = entries.flatMap(\.photos)
+        if !all.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                SectionHeader(title: "사진 모아보기", trailing: "\(all.count)장")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+                    ForEach(all, id: \.localIdentifier) { photo in
+                        GeometryReader { proxy in
+                            PhotoThumb(photo: photo, size: proxy.size.width)
+                        }
+                        .aspectRatio(1, contentMode: .fit)
+                    }
+                }
+                // TODO(4단계): "그날 사진 전체" 토글 (PhotoKit)
+            }
+        }
+    }
+}
+
+private struct StatTile: View {
+    let value: String
+    let label: String
+    let bg: Color
+    let fg: Color
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(value).font(LVFont.sans(20, .bold))
+            Text(label).font(LVFont.sans(12))
+        }
+        .foregroundStyle(fg)
+        .frame(maxWidth: .infinity, minHeight: 64)
+        .background(bg, in: .rect(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct TripDayCard: View {
+    let index: Int
+    let date: Date
+    let entry: DayEntry?
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 4) {
+                Text("Day")
+                    .font(LVFont.mono(10, .medium))
+                Text("\(index + 1)")
+                    .font(LVFont.sans(20, .bold))
+            }
+            .foregroundStyle(Theme.dayColor(index))
+            .frame(width: 44)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(date.koString("M월 d일 EEEE"))
+                        .font(LVFont.sans(14, .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Spacer()
+                    if let mood = entry?.mood?.emoji {
+                        Text(mood).font(.system(size: 20))
+                    }
+                }
+                if let entry {
+                    if let summary = entry.summary {
+                        Text(summary)
+                            .font(LVFont.sans(14))
+                            .foregroundStyle(Theme.ink2)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    }
+                    if !entry.photos.isEmpty {
+                        HStack(spacing: 6) {
+                            ForEach(entry.photos.prefix(4), id: \.localIdentifier) {
+                                PhotoThumb(photo: $0, size: 52)
+                            }
+                        }
+                    }
+                } else {
+                    Label("기록 없음 · 탭해서 기록하기", systemImage: "mic")
+                        .font(LVFont.sans(13))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .card(padding: 14)
+        .opacity(entry == nil ? 0.8 : 1)
+    }
+}
+
+#Preview {
+    let container = SampleData.previewContainer
+    let trip = try! container.mainContext.fetch(FetchDescriptor<Trip>(sortBy: [SortDescriptor(\.startDate)])).first!
+    return NavigationStack {
+        TripDetailScreen(trip: trip)
+    }
+    .environment(AppRouter())
+    .modelContainer(container)
+}

@@ -5,14 +5,104 @@
 //  Created by KKANG on 10/14/26.
 //
 
+import Foundation
+import SwiftData
 import Testing
+@testable import Lavie
 
-struct LavieTests {
+@MainActor
+struct DayMergeTests {
+    let container: ModelContainer
+    let entry: DayEntry
+    let date = Date.now.startOfDay
 
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
-        // Swift Testing Documentation
-        // https://developer.apple.com/documentation/testing
+    init() throws {
+        container = try ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        entry = DayEntry(date: date)
+        container.mainContext.insert(entry)
+        entry.blocks = [
+            Block(slot: .morning, approxMinutes: 600, text: "성수 카페에서 플랫화이트", place: Place(name: "성수 카페"), source: .ai, order: 0),
+            Block(slot: .lunch, approxMinutes: 740, text: "제육볶음", source: .user, order: 1),
+            Block(slot: .dinner, text: "을지로에서 맥주", people: [Person(name: "민지")], source: .ai, order: 2),
+        ]
     }
 
+    private func context(_ input: String = "") -> DayContext {
+        DayContext.make(date: date, entry: entry, newInput: input, photos: [])
+    }
+
+    @Test func contextIsCompactAndMarksUserBlocks() {
+        let prompt = context("준호도 왔어").prompt
+        #expect(prompt.contains("b1|morning|10:00|성수 카페에서 플랫화이트|@성수 카페"))
+        #expect(prompt.contains("b2|lunch|12:20|제육볶음!"))
+        #expect(prompt.contains("b3|dinner||을지로에서 맥주|+민지"))
+        #expect(!prompt.contains(entry.blocks[0].id.uuidString))
+        #expect(prompt.hasSuffix("[새 입력]\n준호도 왔어"))
+    }
+
+    @Test func updateChangesOnlyGivenFields() {
+        let ctx = context()
+        let patch = DayPatch(summary: "", changes: [
+            BlockChange(action: .update, target: "b3", slot: .dinner, kind: .meal, people: ["민지", "준호"]),
+        ])
+        DayComposer.apply(patch, to: entry, context: ctx, resolver: SamplePlaceResolver())
+
+        let dinner = entry.blocks(in: .dinner)
+        #expect(dinner.count == 1)
+        #expect(dinner[0].text == "을지로에서 맥주")
+        #expect(dinner[0].people.map(\.name) == ["민지", "준호"])
+    }
+
+    @Test func userEditedBlocksAreProtected() {
+        let ctx = context()
+        let patch = DayPatch(summary: "", changes: [
+            BlockChange(action: .update, target: "b2", text: "김치찌개"),
+            BlockChange(action: .remove, target: "b2"),
+        ])
+        DayComposer.apply(patch, to: entry, context: ctx, resolver: SamplePlaceResolver())
+
+        #expect(entry.blocks(in: .lunch).map(\.text) == ["제육볶음"])
+    }
+
+    @Test func addAndRemove() {
+        let ctx = context()
+        let patch = DayPatch(summary: "새 요약", changes: [
+            BlockChange(action: .remove, target: "b1"),
+            BlockChange(action: .add, slot: .night, time: "23:10", text: "산책", place: "모르는 공원"),
+        ], mood: "😌", songTitle: "밤편지", songArtist: "아이유")
+        DayComposer.apply(patch, to: entry, context: ctx, resolver: SamplePlaceResolver())
+
+        #expect(entry.blocks(in: .morning).isEmpty)
+        let night = entry.blocks(in: .night)
+        #expect(night.first?.approxMinutes == 23 * 60 + 10)
+        #expect(night.first?.needsReview == true)
+        #expect(entry.summary == "새 요약")
+        #expect(entry.mood?.emoji == "😌")
+        #expect(entry.song?.displayText == "밤편지 · 아이유")
+    }
+
+    @Test func userMoodAndSongAreProtected() {
+        entry.setMood("😡")
+        entry.song = Song(title: "내가 고른 노래", source: .user)
+        let patch = DayPatch(summary: "", changes: [], mood: "😌", songTitle: "다른 노래")
+        DayComposer.apply(patch, to: entry, context: context(), resolver: SamplePlaceResolver())
+        #expect(entry.mood?.emoji == "😡")
+        #expect(entry.song?.title == "내가 고른 노래")
+    }
+
+    @Test func contextIncludesDaySummary() {
+        entry.mood = DayMood(emoji: "😊", source: .ai)
+        entry.song = Song(title: "밤편지", artist: "아이유", source: .user)
+        #expect(context().prompt.contains("[요약] 기분 😊 | 음악 밤편지 · 아이유!"))
+    }
+
+    @Test func photoSummaryGroupsByHalfHourAndArea() {
+        let photos = [600, 605, 620, 700].map {
+            PhotoRef(localIdentifier: "\($0)", takenAt: date.addingTimeInterval(TimeInterval($0 * 60)), latitude: 37.5427, longitude: 127.0560)
+        }
+        #expect(DayContext.summarize(photos) == ["10:00 37.54,127.06 ×3", "11:30 37.54,127.06"])
+    }
 }
