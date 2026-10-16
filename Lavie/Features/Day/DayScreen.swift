@@ -90,6 +90,8 @@ struct DayScreen: View {
                             onDelete: { delete($0) }
                         )
                     }
+                    DayPhotosSection(entry: entry)
+                        .padding(.top, 8)
                 } else {
                     emptyDay
                 }

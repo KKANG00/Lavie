@@ -23,6 +23,7 @@ struct BlockEditSheet: View {
     @State private var placeName = ""
     @State private var people: [String] = []
     @State private var newPerson = ""
+    @State private var photos: [PhotoRef] = []
     @State private var confirmDelete = false
 
     init(target: BlockEditTarget, date: Date) {
@@ -106,17 +107,7 @@ struct BlockEditSheet: View {
                     }
                 }
 
-                if let photos = existing?.photos, !photos.isEmpty {
-                    Section("사진") {
-                        ScrollView(.horizontal) {
-                            HStack {
-                                ForEach(photos, id: \.localIdentifier) { PhotoThumb(photo: $0, size: 72) }
-                            }
-                        }
-                        .scrollIndicators(.hidden)
-                        // TODO(4단계): 그날 사진 보관함에서 고르기
-                    }
-                }
+                BlockPhotoPicker(date: date, photos: $photos)
 
                 if existing != nil {
                     Section {
@@ -151,6 +142,7 @@ struct BlockEditSheet: View {
             foodName = block.foodName ?? ""
             placeName = block.place?.name ?? ""
             people = block.people.map(\.name)
+            photos = block.photos
         case .new(let newSlot):
             slot = newSlot
             kind = newSlot.defaultKind
@@ -172,6 +164,8 @@ struct BlockEditSheet: View {
         block.kind = kind
         block.foodName = kind == .meal && !foodName.isEmpty ? foodName : nil
         block.people = people.map(Person.init(name:))
+        block.photos = photos
+        Task { await PhotoLibrary.fillThumbnails(in: [block]) }
         block.source = .user
 
         let trimmedPlace = placeName.trimmingCharacters(in: .whitespaces)

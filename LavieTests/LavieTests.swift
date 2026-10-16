@@ -148,3 +148,31 @@ struct SpecialDayTests {
         #expect(entry.special?.kind == .anniversary)
     }
 }
+
+@MainActor
+struct PhotoMatcherTests {
+    private func photo(_ id: String, _ minutes: Int) -> PhotoRef {
+        PhotoRef(localIdentifier: id, takenAt: Date.now.startOfDay.addingTimeInterval(TimeInterval(minutes * 60)))
+    }
+
+    @Test func attachesToNearestTimedBlockAndCapsAtTwo() {
+        let cafe = Block(slot: .morning, approxMinutes: 600, text: "카페")
+        let lunch = Block(slot: .lunch, approxMinutes: 740, kind: .meal, text: "점심")
+        let count = PhotoMatcher.attach([photo("a", 605), photo("b", 610), photo("c", 615), photo("d", 745)], to: [cafe, lunch])
+
+        #expect(cafe.photos.map(\.localIdentifier) == ["a", "b"])
+        // 세 번째 카페 사진은 가까운 블록이 꽉 차서 90분 안의 다음 블록(점심, 125분 차이)에도 못 들어간다
+        #expect(lunch.photos.map(\.localIdentifier) == ["d"])
+        #expect(count == 3)
+    }
+
+    @Test func fallsBackToSameSlotAndSkipsAttached() {
+        let dinner = Block(slot: .dinner, kind: .meal, text: "저녁")
+        let walk = Block(slot: .dinner, kind: .activity, text: "산책", order: 1)
+        dinner.photos = [photo("x", 1150)]
+        PhotoMatcher.attach([photo("x", 1150), photo("y", 1160)], to: [walk, dinner])
+
+        #expect(dinner.photos.map(\.localIdentifier) == ["x", "y"])
+        #expect(walk.photos.isEmpty)
+    }
+}

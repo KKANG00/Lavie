@@ -448,8 +448,10 @@ struct RecordScreen: View {
                     modelContext.insert(new)
                     return new
                 }()
-                // TODO(4단계): 그날 사진 메타데이터
-                let context = DayContext.make(date: date, entry: day, newInput: text, photos: day.photos)
+                // 그날 사진: 처음이면 여기서 권한을 묻는다. 시각 · 대략 위치만 정리에 쓰고, 정리 후 블록에 붙인다
+                if PhotoLibrary.access == .notDetermined { _ = await PhotoLibrary.requestAccess() }
+                let dayPhotos = PhotoLibrary.dayPhotos(for: date)
+                let context = DayContext.make(date: date, entry: day, newInput: text, photos: dayPhotos)
                 let patch = try await parser.parse(context)
                 day.inputs.append(RawInput(
                     createdAt: .now,
@@ -458,6 +460,8 @@ struct RecordScreen: View {
                     audioDuration: mode == .voice ? elapsed : nil
                 ))
                 DayComposer.apply(patch, to: day, context: context, resolver: SamplePlaceResolver())
+                PhotoMatcher.attach(dayPhotos, to: day.blocks)
+                await PhotoLibrary.fillThumbnails(in: day.blocks)
                 isParsing = false
                 dismiss()
             } catch {

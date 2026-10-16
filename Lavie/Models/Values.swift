@@ -86,6 +86,8 @@ nonisolated struct PhotoRef: Codable, Hashable {
     var takenAt: Date
     var latitude: Double?
     var longitude: Double?
+    /// 작은 썸네일(JPEG). 사진첩에서 원본이 지워져도 기록에 남도록
+    var thumbnail: Data?
 }
 
 nonisolated enum WeatherCondition: String, Codable, CaseIterable {

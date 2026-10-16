@@ -100,27 +100,38 @@ struct CountChip: View {
     }
 }
 
-/// 사진 자리. 4단계(PhotoKit)에서 실제 썸네일로 바꾼다.
+/// 사진 썸네일: 사진첩 이미지 → 저장된 작은 썸네일 → 자리 표시 순서
 struct PhotoThumb: View {
     let photo: PhotoRef
     var size: CGFloat = 76
     var tint: Color = Theme.chip
+    @State private var image: UIImage?
 
     var body: some View {
-        // TODO(4단계): PHImageManager로 localIdentifier 썸네일 로드
         RoundedRectangle(cornerRadius: 10)
             .fill(tint)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
             .overlay {
-                VStack(spacing: 4) {
-                    Image(systemName: "camera")
-                        .font(.system(size: size * 0.26, weight: .light))
-                    Text(photo.takenAt.koString("HH:mm"))
-                        .font(LVFont.mono(10))
+                if let image = image ?? photo.thumbnail.flatMap(UIImage.init(data:)) {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    VStack(spacing: 4) {
+                        Image(systemName: "camera")
+                            .font(.system(size: size * 0.26, weight: .light))
+                        Text(photo.takenAt.koString("HH:mm"))
+                            .font(LVFont.mono(10))
+                    }
+                    .foregroundStyle(Theme.ink2.opacity(0.7))
                 }
-                .foregroundStyle(Theme.ink2.opacity(0.7))
             }
             .frame(width: size, height: size)
+            .clipShape(.rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
+            .task(id: photo.localIdentifier) {
+                guard !photo.localIdentifier.hasPrefix("sample-") else { return }
+                image = await PhotoLibrary.image(for: photo.localIdentifier, side: size)
+            }
             .accessibilityLabel("\(photo.takenAt.koString("HH시 mm분")) 사진")
     }
 }
