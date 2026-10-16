@@ -405,7 +405,6 @@
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "기록할 때 그날 일정을 떠올릴 수 있게 보여줘요. 탭한 일정만 기록에 들어가요.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "그날 찍은 사진을 하루 기록에 붙여요. 사진 원본은 밖으로 보내지 않고, 촬영 시각 · 대략적인 위치만 정리에 써요.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "기록한 날의 날씨를 찾을 때 대략적인 위치를 써요.";
-				CODE_SIGN_ENTITLEMENTS = Config/Lavie.entitlements;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
