@@ -2,7 +2,7 @@
 //  BlockEditSheet.swift
 //  Lavie
 //
-//  블록 편집: 내용 · 시간대 · 시각 · 종류 · 장소 · 사람 · 사진 · 삭제
+//  블록 편집: 내용 · 시간대 · 종류 · 장소 · 사람 · 사진 · 삭제
 //
 
 import SwiftData
@@ -19,8 +19,6 @@ struct BlockEditSheet: View {
     @State private var text = ""
     @State private var slot: Slot = .morning
     @State private var kind: BlockKind = .activity
-    @State private var hasTime = false
-    @State private var time = Date.now
     @State private var foodName = ""
     @State private var placeName = ""
     @State private var people: [String] = []
@@ -52,10 +50,6 @@ struct BlockEditSheet: View {
                         ForEach(Slot.allCases) { Text($0.shortTitle).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    Toggle("대략 시각", isOn: $hasTime.animation())
-                    if hasTime {
-                        DatePicker("시각", selection: $time, displayedComponents: .hourAndMinute)
-                    }
                 }
 
                 Section("종류") {
@@ -157,10 +151,6 @@ struct BlockEditSheet: View {
             foodName = block.foodName ?? ""
             placeName = block.place?.name ?? ""
             people = block.people.map(\.name)
-            if let minutes = block.approxMinutes {
-                hasTime = true
-                time = date.addingTimeInterval(TimeInterval(minutes * 60))
-            }
         case .new(let newSlot):
             slot = newSlot
             kind = newSlot.defaultKind
@@ -180,7 +170,6 @@ struct BlockEditSheet: View {
         block.text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         block.slot = slot
         block.kind = kind
-        block.approxMinutes = hasTime ? time.minutesOfDay : nil
         block.foodName = kind == .meal && !foodName.isEmpty ? foodName : nil
         block.people = people.map(Person.init(name:))
         block.source = .user
