@@ -3,7 +3,7 @@
 //  Lavie
 //
 //  Claude for Foundation Models로 DayPatch를 받는다.
-//  개발 중에는 API 키(Lavie/Config/Secrets.plist), TestFlight 전에 App Attest로 바꾼다.
+//  인증: Debug는 API 키(Lavie/Config/Secrets.plist), 출시 빌드는 App Attest(키 없이 기기 인증).
 //
 
 import ClaudeForFoundationModels
@@ -24,7 +24,7 @@ nonisolated struct ClaudeDayParser: DayParser {
         capabilities: .init(effortLevels: ClaudeModel.haiku5_5.capabilities.effortLevels, structuredOutput: true)
     )
 
-    let apiKey: String
+    let auth: AuthMode
     var model: ClaudeModel = Self.sonnet
     var instructions: String = DayContext.instructions
     /// 테스트 · 디버그용: 모델 원본 JSON
@@ -54,7 +54,7 @@ nonisolated struct ClaudeDayParser: DayParser {
     }
 
     @concurrent private func parseOnce(_ prompt: String) async throws -> DayPatch {
-        let model = ClaudeLanguageModel(name: model, auth: .apiKey(apiKey))
+        let model = ClaudeLanguageModel(name: model, auth: auth)
         // 매 호출 새 세션: 이전 대화를 다시 보내지 않는다(토큰 절약)
         let session = LanguageModelSession(model: model, instructions: instructions)
         let response = try await session.respond(
@@ -85,11 +85,13 @@ nonisolated enum DayParserError: LocalizedError {
     case emptyResult
     case incomplete
     case timedOut
+    case unavailable
 
     var errorDescription: String? {
         switch self {
         case .emptyResult, .incomplete: "정리 결과가 비어 있어요. 다시 시도해 주세요."
         case .timedOut: "응답이 너무 오래 걸려요. 네트워크를 확인하고 다시 시도해 주세요."
+        case .unavailable: "지금은 정리할 수 없어요. 원문은 저장되어 있어요."
         }
     }
 }
@@ -133,19 +135,38 @@ private nonisolated final class ResumeOnce<T>: @unchecked Sendable {
 }
 
 private extension ClaudeError {
-    /// 키 문제는 재시도해도 소용없다
+    /// 키 · 기기 인증 문제는 재시도해도 소용없다
     nonisolated var isCredentialProblem: Bool {
-        if case .missingCredential = self { return true }
-        return false
+        switch self {
+        case .missingCredential, .attestationUnsupported, .attestationFailed: true
+        default: false
+        }
     }
 }
 
 enum DayParsers {
-    /// 키가 있으면 Claude, 없으면 가짜 파서
+    /// Debug: 키가 있으면 키로, 없으면 App Attest, 둘 다 없으면 가짜 파서
+    /// Release: App Attest만. 클라이언트 ID가 없으면 가짜 결과 대신 에러를 낸다.
     static func make() -> DayParser {
+        #if DEBUG
         if let key = Secrets.anthropicAPIKey {
-            return ClaudeDayParser(apiKey: key)
+            return ClaudeDayParser(auth: .apiKey(key))
         }
+        #endif
+        if let clientID = Secrets.anthropicClientID {
+            return ClaudeDayParser(auth: .appAttest(clientID: clientID))
+        }
+        #if DEBUG
         return MockDayParser()
+        #else
+        return UnavailableDayParser()
+        #endif
+    }
+}
+
+/// 출시 빌드에서 인증 설정이 빠졌을 때. 가짜 결과를 보여주지 않는다.
+nonisolated struct UnavailableDayParser: DayParser {
+    @concurrent func parse(prompt: String) async throws -> DayPatch {
+        throw DayParserError.unavailable
     }
 }

@@ -9,6 +9,7 @@
 //  결과: /tmp/claude-501/eval/results.jsonl (한 줄 = 한 번 실행), 샘플별 원본은 runs/
 //
 
+import ClaudeForFoundationModels
 import Foundation
 import SwiftData
 import Testing
@@ -86,7 +87,7 @@ struct EvalTests {
             let entry = job.sample.makeEntry(in: container.mainContext)
             let before = Snapshot(entry: entry)
 
-            var parser = ClaudeDayParser(apiKey: Secrets.anthropicAPIKey ?? "")
+            var parser = ClaudeDayParser(auth: .apiKey(Secrets.anthropicAPIKey ?? ""))
             parser.model = job.model == "haiku" ? ClaudeDayParser.haiku : ClaudeDayParser.sonnet
             parser.instructions = job.prompt == "v2" ? EvalPrompts.v2 : DayContext.instructions
             let rawBox = TextBox(), usageBox = TextBox()

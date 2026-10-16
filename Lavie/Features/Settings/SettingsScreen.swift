@@ -52,7 +52,9 @@ struct SettingsScreen: View {
 
                 Section("데이터") {
                     LabeledContent("저장 위치", value: "이 기기")
+                    #if DEBUG
                     Button("데이터 내보내기 (이후)") {}.disabled(true)
+                    #endif
                 }
 
                 #if DEBUG

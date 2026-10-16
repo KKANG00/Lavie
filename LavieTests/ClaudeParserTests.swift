@@ -5,6 +5,7 @@
 //  실제 Claude API를 부른다. Secrets.plist에 키가 없으면 건너뛴다.
 //
 
+import ClaudeForFoundationModels
 import Foundation
 import SwiftData
 import Testing
@@ -21,7 +22,7 @@ struct ClaudeParserTests {
         let date = Date.now.startOfDay
         let entry = DayEntry(date: date)
         container.mainContext.insert(entry)
-        var parser = ClaudeDayParser(apiKey: Secrets.anthropicAPIKey!)
+        var parser = ClaudeDayParser(auth: .apiKey(Secrets.anthropicAPIKey!))
         let started = Date.now
         parser.onUsage = { probeLog("── 토큰", $0) }
         defer { probeLog("소요", Date.now.timeIntervalSince(started)) }

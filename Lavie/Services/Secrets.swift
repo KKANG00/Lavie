@@ -17,9 +17,15 @@ enum Secrets {
         return dict
     }()
 
-    /// 개발용 Claude API 키. 비어 있으면 nil → 가짜 파서를 쓴다.
+    /// 개발용 Claude API 키. 출시 빌드에는 Secrets.plist가 빠진다(EXCLUDED_SOURCE_FILE_NAMES).
+    /// 비어 있으면 nil → App Attest 또는 가짜 파서를 쓴다.
     static var anthropicAPIKey: String? {
         guard let key = values["ANTHROPIC_API_KEY"] as? String, !key.isEmpty else { return nil }
         return key
     }
+
+    /// Anthropic 콘솔(App integrations)에 팀 ID · 번들 ID를 등록하면 받는 App Attest 클라이언트 ID.
+    /// 공개 값이라 앱에 넣어도 된다.
+    /// TODO: 콘솔 등록 후 "clid_..." 입력
+    static let anthropicClientID: String? = nil
 }
