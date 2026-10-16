@@ -16,7 +16,10 @@ struct DayTab: View {
     var body: some View {
         NavigationStack {
             DayScreen(date: router.selectedDate) { offset in
-                withAnimation(.snappy) {
+                // 날짜를 넘길 때는 애니메이션 없이 바로 바꾼다 (내용이 출렁거려 보여서)
+                var transaction = Transaction()
+                transaction.disablesAnimations = true
+                withTransaction(transaction) {
                     router.selectedDate = router.selectedDate.adding(days: offset)
                 }
             }
