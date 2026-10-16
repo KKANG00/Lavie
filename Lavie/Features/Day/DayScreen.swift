@@ -48,6 +48,7 @@ struct DayScreen: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(AppRouter.self) private var router
+    @Environment(\.isSpread) private var isSpread
     @Query private var entries: [DayEntry]
     @Query(sort: \Trip.startDate) private var trips: [Trip]
 
@@ -75,37 +76,8 @@ struct DayScreen: View {
     private var trip: Trip? { trips.first { $0.contains(date) } }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                if let entry, !entry.blocks.isEmpty {
-                    DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
-                    // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
-                    if trip != nil { routeCard(entry) }
-                    ForEach(Slot.allCases) { slot in
-                        SlotSection(
-                            slot: slot,
-                            blocks: entry.blocks(in: slot),
-                            isCollapsed: collapsed.contains(slot),
-                            onToggle: { toggle(slot) },
-                            onEdit: { block in tap { editTarget = .existing(block) }() },
-                            onAdd: tap { editTarget = .new(slot) },
-                            onMove: { move($0, to: $1) },
-                            onDelete: { delete($0) }
-                        )
-                    }
-                    DayPhotosSection(entry: entry)
-                        .padding(.top, 8)
-                } else {
-                    emptyDay
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
-        }
-        .scrollIndicators(.hidden)
+        layout
         .background(Theme.background)
-        .safeAreaInset(edge: .bottom) { bottomBar }
         .simultaneousGesture(swipeToChangeDay)
         .navigationBarTitleDisplayMode(.inline)
         #if DEBUG
@@ -149,6 +121,60 @@ struct DayScreen: View {
         }
         .sheet(isPresented: $showTripSheet) {
             TripEditSheet(trip: nil, defaultStart: date)
+        }
+    }
+
+    // MARK: - Layout
+
+    /// 접힘: 한 줄. 펼침: 왼쪽 페이지(요약 · 지도 · 사진) + 오른쪽 페이지(시간대 블록)
+    /// 같은 DayScreen 안에서 배치만 바꾸므로 접고 펼쳐도 날짜 · 접은 시간대 · 시트 상태가 그대로다
+    @ViewBuilder
+    private var layout: some View {
+        if isSpread, let entry, !entry.blocks.isEmpty {
+            Spread {
+                SpreadPage {
+                    header
+                    DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
+                    if trip != nil { routeCard(entry) }
+                    DayPhotosSection(entry: entry)
+                }
+            } right: {
+                SpreadPage {
+                    slotSections(entry)
+                }
+                .safeAreaInset(edge: .bottom) { bottomBar }
+            }
+        } else {
+            SpreadPage {
+                header
+                if let entry, !entry.blocks.isEmpty {
+                    DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
+                    // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
+                    if trip != nil { routeCard(entry) }
+                    slotSections(entry)
+                    DayPhotosSection(entry: entry)
+                        .padding(.top, 8)
+                } else {
+                    emptyDay
+                }
+            }
+            .safeAreaInset(edge: .bottom) { bottomBar }
+        }
+    }
+
+    @ViewBuilder
+    private func slotSections(_ entry: DayEntry) -> some View {
+        ForEach(Slot.allCases) { slot in
+            SlotSection(
+                slot: slot,
+                blocks: entry.blocks(in: slot),
+                isCollapsed: collapsed.contains(slot),
+                onToggle: { toggle(slot) },
+                onEdit: { block in tap { editTarget = .existing(block) }() },
+                onAdd: tap { editTarget = .new(slot) },
+                onMove: { move($0, to: $1) },
+                onDelete: { delete($0) }
+            )
         }
     }
 

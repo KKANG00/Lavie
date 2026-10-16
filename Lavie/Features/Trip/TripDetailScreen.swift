@@ -13,6 +13,8 @@ struct TripDetailScreen: View {
     @Query(sort: \DayEntry.date) private var allEntries: [DayEntry]
     @State private var showEdit = false
     @State private var showMap = false
+    @State private var visibleDays: Set<Int> = []
+    @Environment(\.isSpread) private var isSpread
 
     /// 여행 기간이 편집으로 바뀔 수 있어 메모리에서 거른다 (데이터가 작음)
     private var entries: [DayEntry] {
@@ -30,16 +32,7 @@ struct TripDetailScreen: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
-                if !stops.isEmpty { mapCard }
-                if !entries.isEmpty { stats }
-                dayCards
-                photos
-            }
-            .padding(16)
-        }
+        layout
         .background(Theme.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -49,6 +42,74 @@ struct TripDetailScreen: View {
         }
         .sheet(isPresented: $showEdit) { TripEditSheet(trip: trip, defaultStart: trip.startDate) }
         .sheet(isPresented: $showMap) { RouteMapSheet(title: trip.title, stops: stops) }
+    }
+
+    // MARK: - Layout
+
+    /// 접힘: 한 줄. 펼침: 왼쪽 페이지(지도 고정 · 통계) + 오른쪽 페이지(날짜별 카드 · 사진)
+    /// 펼친 화면에서는 오른쪽에서 보고 있는 날의 경로가 왼쪽 지도에서 강조된다
+    @ViewBuilder
+    private var layout: some View {
+        if isSpread {
+            Spread {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    if !stops.isEmpty {
+                        spreadMap
+                    } else {
+                        Spacer()
+                    }
+                    if !entries.isEmpty { stats }
+                }
+                .padding(16)
+            } right: {
+                SpreadPage(spacing: 20) {
+                    dayCards
+                    photos
+                }
+                .padding(.top, 16)
+            }
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    header
+                    if !stops.isEmpty { mapCard }
+                    if !entries.isEmpty { stats }
+                    dayCards
+                    photos
+                }
+                .padding(16)
+            }
+        }
+    }
+
+    /// 펼친 화면의 고정 지도: 남은 높이를 다 쓴다
+    private var spreadMap: some View {
+        RouteMap(stops: stops, showsLabels: false, highlightedGroup: focusedDay)
+            .allowsHitTesting(false)
+            .frame(maxHeight: .infinity)
+            .overlay(alignment: .bottomLeading) {
+                HStack(spacing: 8) {
+                    Text(focusedDay.map { "Day \($0 + 1)" } ?? "전체 경로")
+                        .font(LVFont.mono(12, .medium))
+                        .foregroundStyle(Theme.ink)
+                    Button("지도 크게 보기") { showMap = true }
+                        .font(LVFont.sans(13, .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+                .padding(.horizontal, 12)
+                .frame(minHeight: 36)
+                .background(.thinMaterial, in: .capsule)
+                .padding(10)
+            }
+            .clipShape(.rect(cornerRadius: Theme.radius))
+            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
+    }
+
+    /// 오른쪽 페이지에서 보이는 날짜 카드 중 가장 위 = 보고 있는 날
+    private var focusedDay: Int? {
+        guard isSpread, visibleDays.count < trip.dayCount else { return nil }
+        return visibleDays.min()
     }
 
     // MARK: - Sections
@@ -133,6 +194,9 @@ struct TripDetailScreen: View {
                     TripDayCard(index: index, date: day, entry: entriesByDate[day])
                 }
                 .buttonStyle(.plain)
+                .onScrollVisibilityChange(threshold: 0.6) { visible in
+                    if visible { visibleDays.insert(index) } else { visibleDays.remove(index) }
+                }
             }
         }
     }

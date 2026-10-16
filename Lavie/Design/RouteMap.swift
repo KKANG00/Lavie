@@ -36,6 +36,9 @@ struct RouteMap: View {
     let stops: [RouteStop]
     var interactive = false
     var showsLabels = true
+    /// 이 group(여행 Day)만 진하게 보이고 지도가 그쪽으로 이동한다. nil이면 전체
+    var highlightedGroup: Int?
+    @State private var position: MapCameraPosition = .automatic
 
     private var groups: [[RouteStop]] {
         Dictionary(grouping: stops, by: \.group)
@@ -44,11 +47,11 @@ struct RouteMap: View {
     }
 
     var body: some View {
-        Map(initialPosition: .automatic, interactionModes: interactive ? .all : []) {
+        Map(position: $position, interactionModes: interactive ? .all : []) {
             ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                 if group.count > 1 {
                     MapPolyline(coordinates: group.map(\.coordinate))
-                        .stroke(group[0].color, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [6, 5]))
+                        .stroke(group[0].color.opacity(isDimmed(group[0]) ? 0.25 : 1), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round, dash: [6, 5]))
                 }
             }
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
@@ -61,10 +64,29 @@ struct RouteMap: View {
                             .foregroundStyle(.white)
                     }
                     .frame(width: 18, height: 18)
+                    .opacity(isDimmed(stop) ? 0.3 : 1)
                 }
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
+        .onChange(of: highlightedGroup) { _, group in
+            let focused = stops.filter { group == nil || $0.group == group }
+            withAnimation(.smooth) { position = Self.camera(for: focused) }
+        }
+    }
+
+    private func isDimmed(_ stop: RouteStop) -> Bool {
+        highlightedGroup.map { stop.group != $0 } ?? false
+    }
+
+    /// 장소들이 다 들어오게 맞춘 화면 (장소가 하나뿐이어도 너무 확대되지 않게 여백을 둔다)
+    private static func camera(for stops: [RouteStop]) -> MapCameraPosition {
+        guard !stops.isEmpty else { return .automatic }
+        let rect = stops
+            .map { MKMapRect(origin: MKMapPoint($0.coordinate), size: MKMapSize(width: 0, height: 0)) }
+            .reduce(MKMapRect.null) { $0.union($1) }
+        let margin = max(max(rect.width, rect.height) * 0.3, 1_500)
+        return .rect(rect.insetBy(dx: -margin, dy: -margin))
     }
 }
 

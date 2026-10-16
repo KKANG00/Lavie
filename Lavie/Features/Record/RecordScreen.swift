@@ -43,7 +43,9 @@ struct RecordScreen: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isSpread) private var isSpread
     @Query private var entries: [DayEntry]
+    @State private var dayPhotos: [PhotoRef] = []
 
     @State private var mode: Mode = .voice
     @State private var transcript = ""
@@ -80,21 +82,7 @@ struct RecordScreen: View {
     }
 
     var body: some View {
-        VStack(spacing: 16) {
-            topBar
-            modePicker
-            transcriptCard
-            calendarStrip
-            detectedChips
-            if mode == .voice { recorderBar }
-            Button(isAppending ? "더해서 정리하기" : "하루 정리하기", action: organize)
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording || isParsing)
-                .opacity(transcript.isEmpty || isRecording ? 0.4 : 1)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
+        layout
         .background(Theme.background)
         .overlay { if isParsing { parsingOverlay } }
         .onDisappear {
@@ -104,11 +92,97 @@ struct RecordScreen: View {
         .onChange(of: recorder.text) { _, text in
             if capturing { transcript = recordBase + text }
         }
-        .task { calendar.load(for: date) }
+        .task {
+            calendar.load(for: date)
+            // 펼친 화면에서 참고용으로 보여 준다. 권한은 여기서 묻지 않는다(정리할 때 묻는다)
+            dayPhotos = PhotoLibrary.dayPhotos(for: date)
+        }
         .alert("정리하지 못했어요", isPresented: .constant(errorMessage != nil)) {
             Button("확인") { errorMessage = nil }
         } message: {
             Text(errorMessage ?? "")
+        }
+    }
+
+    // MARK: - Layout
+
+    /// 접힘: 한 줄. 펼침: 왼쪽 페이지(받아쓰기) + 오른쪽 페이지(일정 · 사진 · 찾은 것을 보며 떠올리기)
+    /// 배치만 바꾸므로 접고 펼쳐도 받아쓴 내용 · 녹음이 이어진다
+    @ViewBuilder
+    private var layout: some View {
+        if isSpread {
+            Spread(leftFraction: 0.55) {
+                VStack(spacing: 16) {
+                    topBar
+                    modePicker
+                    transcriptCard
+                    if mode == .voice { recorderBar }
+                    organizeButton
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+            } right: {
+                SpreadPage {
+                    Text("떠올려 보기")
+                        .font(LVFont.sans(17, .bold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(minHeight: 44)
+                        .padding(.top, 8)
+                    calendarStrip
+                    detectedChips
+                    dayPhotoGrid
+                    if !hasMemoryHints {
+                        Text("이날 일정 · 사진이 여기에 보여요.\n보면서 말하면 하루가 더 잘 떠올라요.")
+                            .font(LVFont.sans(14))
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+            }
+        } else {
+            VStack(spacing: 16) {
+                topBar
+                modePicker
+                transcriptCard
+                calendarStrip
+                detectedChips
+                if mode == .voice { recorderBar }
+                organizeButton
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 12)
+        }
+    }
+
+    private var organizeButton: some View {
+        Button(isAppending ? "더해서 정리하기" : "하루 정리하기", action: organize)
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording || isParsing)
+            .opacity(transcript.isEmpty || isRecording ? 0.4 : 1)
+    }
+
+    private var hasMemoryHints: Bool {
+        !dayPhotos.isEmpty || !entities.isEmpty || (showCalendarReminders && calendar.access != .denied)
+    }
+
+    /// 그날 찍은 사진 (펼친 화면 전용, 참고용)
+    @ViewBuilder
+    private var dayPhotoGrid: some View {
+        if !dayPhotos.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(date.isToday ? "오늘" : "이날") 찍은 사진 \(dayPhotos.count)장")
+                    .font(LVFont.sans(13))
+                    .foregroundStyle(Theme.muted)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 4) {
+                    ForEach(dayPhotos.prefix(30), id: \.localIdentifier) { photo in
+                        GeometryReader { proxy in
+                            PhotoThumb(photo: photo, size: proxy.size.width)
+                        }
+                        .aspectRatio(1, contentMode: .fit)
+                    }
+                }
+            }
         }
     }
 

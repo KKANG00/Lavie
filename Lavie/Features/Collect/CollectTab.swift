@@ -4,6 +4,7 @@
 //
 //  모아보기: [달력 | 지도] + 필터(전체 · 특별한 날 · 여행).
 //  달력은 그날의 색으로 칸을 채우고, 지도는 좌표가 있는 날을 그날의 색 핀으로 보여준다.
+//  펼친 화면(Duo)에서는 왼쪽에 달력 · 지도, 오른쪽에 고른 날의 하루 보기를 띄운다(탭 이동 없음).
 //
 
 import MapKit
@@ -23,6 +24,7 @@ enum CollectFilter: String, CaseIterable {
 
 struct CollectTab: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.isSpread) private var isSpread
     @Query private var entries: [DayEntry]
     @Query(sort: \Trip.startDate) private var trips: [Trip]
     @State private var mode: CollectMode = {
@@ -50,27 +52,73 @@ struct CollectTab: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 12) {
-                header
-                switch mode {
-                case .calendar:
-                    CollectCalendar(
-                        month: $month,
-                        entries: recorded,
-                        trips: trips,
-                        matches: matches,
-                        onSelect: { router.show(date: $0) }
-                    )
-                case .map:
-                    CollectMap(
-                        entries: recorded.filter(matches),
-                        onOpen: { router.show(date: $0) }
-                    )
+            Group {
+                if isSpread {
+                    Spread(leftFraction: 0.5) {
+                        browser(onSelect: preview)
+                    } right: {
+                        previewPage
+                    }
+                } else {
+                    browser(onSelect: { router.show(date: $0) })
                 }
             }
             .background(Theme.background)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
+        }
+    }
+
+    private func browser(onSelect: @escaping (Date) -> Void) -> some View {
+        VStack(spacing: 12) {
+            header
+            switch mode {
+            case .calendar:
+                CollectCalendar(
+                    month: $month,
+                    entries: recorded,
+                    trips: trips,
+                    matches: matches,
+                    selected: isSpread ? router.selectedDate : nil,
+                    onSelect: onSelect
+                )
+            case .map:
+                CollectMap(
+                    entries: recorded.filter(matches),
+                    onOpen: { router.show(date: $0) },
+                    onSelectPin: isSpread ? onSelect : nil
+                )
+            }
+        }
+    }
+
+    /// 펼친 화면: 탭을 바꾸지 않고 오른쪽에 띄운다.
+    /// 하루 탭의 날짜도 같이 바꿔서, 접은 뒤 하루 탭으로 가면 보던 날이 그대로 나온다
+    private func preview(_ date: Date) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { router.selectedDate = date.startOfDay }
+    }
+
+    private var previewPage: some View {
+        let date = router.selectedDate
+        return VStack(spacing: 0) {
+            HStack {
+                Text("미리보기")
+                    .font(LVFont.sans(13))
+                    .foregroundStyle(Theme.muted)
+                Spacer()
+                Button("하루 탭에서 열기") { router.show(date: date) }
+                    .font(LVFont.sans(13, .semibold))
+                    .foregroundStyle(Theme.accent)
+            }
+            .frame(minHeight: 44)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            // 오른쪽 페이지는 좁으니 하루 보기를 한 줄 레이아웃으로
+            DayScreen(date: date)
+                .environment(\.horizontalSizeClass, .compact)
+                .id(date)
         }
     }
 
@@ -113,6 +161,8 @@ private struct CollectCalendar: View {
     let entries: [DayEntry]
     let trips: [Trip]
     let matches: (DayEntry) -> Bool
+    /// 펼친 화면에서 오른쪽에 띄운 날 (테두리로 표시)
+    var selected: Date?
     let onSelect: (Date) -> Void
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
@@ -148,7 +198,8 @@ private struct CollectCalendar: View {
                                         date: day,
                                         entry: entry,
                                         trip: trips.first { $0.contains(day) },
-                                        dimmed: entry.map { !matches($0) } ?? true
+                                        dimmed: entry.map { !matches($0) } ?? true,
+                                        isSelected: selected == day
                                     )
                                 }
                                 .buttonStyle(.plain)
@@ -245,6 +296,7 @@ private struct ColorDayCell: View {
     let entry: DayEntry?
     let trip: Trip?
     let dimmed: Bool
+    var isSelected = false
 
     var body: some View {
         VStack(spacing: 2) {
@@ -274,6 +326,11 @@ private struct ColorDayCell: View {
             }
         }
         .clipShape(.rect(cornerRadius: 10))
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 10).stroke(Theme.accent, lineWidth: 2.5)
+            }
+        }
         .opacity(dimmed && entry != nil ? 0.3 : 1)
         .contentShape(.rect)
         .accessibilityElement(children: .ignore)
@@ -293,6 +350,7 @@ private struct ColorDayCell: View {
         var parts = [date.koString("M월 d일 EEEE")]
         if let mood = entry?.mood?.emoji { parts.append("기분 \(mood)") }
         if entry == nil { parts.append("기록 없음") }
+        if isSelected { parts.append("선택됨") }
         if let special = entry?.special { parts.append("특별한 날 \(special.displayText)") }
         if let trip { parts.append("\(trip.title) 여행") }
         return parts.joined(separator: ", ")
@@ -304,6 +362,8 @@ private struct ColorDayCell: View {
 private struct CollectMap: View {
     let entries: [DayEntry]
     let onOpen: (Date) -> Void
+    /// 펼친 화면: 핀을 누르면 아래 카드 대신 오른쪽 페이지에 띄운다
+    var onSelectPin: ((Date) -> Void)?
     @State private var selected: DayEntry?
 
     /// 좌표가 확인된 첫 장소를 그날의 대표 위치로 쓴다 (모호한 장소는 찍지 않는다)
@@ -321,6 +381,7 @@ private struct CollectMap: View {
                     Annotation(pin.entry.date.koString("M.d"), coordinate: pin.coordinate) {
                         Button {
                             withAnimation(.snappy) { selected = pin.entry }
+                            onSelectPin?(pin.entry.date)
                         } label: {
                             let isSelected = selected?.id == pin.entry.id
                             Text(pin.entry.mood?.emoji ?? "·")
@@ -349,7 +410,7 @@ private struct CollectMap: View {
             if pins.isEmpty {
                 EmptyStateCard(icon: "map", title: "지도에 표시할 날이 없어요", message: "장소 위치가 확인된 날만 지도에 보여요.")
                     .padding(12)
-            } else if let selected {
+            } else if let selected, onSelectPin == nil {
                 Button { onOpen(selected.date) } label: {
                     HStack(spacing: 12) {
                         RoundedRectangle(cornerRadius: 10)
