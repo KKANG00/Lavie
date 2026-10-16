@@ -90,7 +90,14 @@ enum DayComposer {
             entry.mood = DayMood(emoji: patch.mood, source: .ai)
         }
 
+        // 특별한 날은 제안만 한다. 확정은 사용자가 별을 찍어야 한다 (PRD §4.6.2)
+        if let kind = patch.special.kind, entry.special == nil {
+            let title = patch.specialTitle.trimmingCharacters(in: .whitespaces)
+            entry.specialSuggestion = SpecialDay(kind: kind, title: title.isEmpty ? nil : title)
+        }
+
         if !patch.songTitle.isEmpty, entry.song?.source != .user {
+            if entry.colorIsUser != true, entry.song?.title != patch.songTitle { entry.colorHex = nil }
             entry.song = Song(title: patch.songTitle, artist: patch.songArtist.isEmpty ? nil : patch.songArtist, source: .ai)
         }
 

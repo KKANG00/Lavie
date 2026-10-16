@@ -1,0 +1,408 @@
+//
+//  CollectTab.swift
+//  Lavie
+//
+//  모아보기: [달력 | 지도] + 필터(전체 · 특별한 날 · 여행).
+//  달력은 그날의 색으로 칸을 채우고, 지도는 좌표가 있는 날을 그날의 색 핀으로 보여준다.
+//
+
+import MapKit
+import SwiftData
+import SwiftUI
+
+enum CollectMode: String, CaseIterable {
+    case calendar = "달력"
+    case map = "지도"
+}
+
+enum CollectFilter: String, CaseIterable {
+    case all = "전체"
+    case special = "☆ 특별한 날"
+    case trip = "여행"
+}
+
+struct CollectTab: View {
+    @Environment(AppRouter.self) private var router
+    @Query private var entries: [DayEntry]
+    @Query(sort: \Trip.startDate) private var trips: [Trip]
+    @State private var mode: CollectMode = {
+        #if DEBUG
+        // 시뮬레이터 확인용: -LVCollectMode map
+        if UserDefaults.standard.string(forKey: "LVCollectMode") == "map" { return .map }
+        #endif
+        return .calendar
+    }()
+    @State private var filter: CollectFilter = .all
+    @State private var month = Date.now.startOfMonth
+
+    private var recorded: [DayEntry] {
+        entries.filter { !$0.blocks.isEmpty }
+    }
+
+    /// 필터에 맞는 날인지
+    private func matches(_ entry: DayEntry) -> Bool {
+        switch filter {
+        case .all: true
+        case .special: entry.isSpecial
+        case .trip: trips.contains { $0.contains(entry.date) }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 12) {
+                header
+                switch mode {
+                case .calendar:
+                    CollectCalendar(
+                        month: $month,
+                        entries: recorded,
+                        trips: trips,
+                        matches: matches,
+                        onSelect: { router.show(date: $0) }
+                    )
+                case .map:
+                    CollectMap(
+                        entries: recorded.filter(matches),
+                        onOpen: { router.show(date: $0) }
+                    )
+                }
+            }
+            .background(Theme.background)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("모아보기")
+                    .font(LVFont.sans(22, .bold))
+                Spacer()
+                Picker("보기", selection: $mode) {
+                    ForEach(CollectMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 140)
+            }
+            .frame(minHeight: 44)
+            HStack(spacing: 6) {
+                ForEach(CollectFilter.allCases, id: \.self) { item in
+                    Button(item.rawValue) {
+                        withAnimation(.snappy) { filter = item }
+                    }
+                    .font(LVFont.sans(13, filter == item ? .semibold : .regular))
+                    .foregroundStyle(filter == item ? .white : Theme.ink2)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 32)
+                    .background(filter == item ? Theme.ink : Theme.card, in: .capsule)
+                    .overlay(Capsule().stroke(filter == item ? .clear : Theme.border))
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+    }
+}
+
+// MARK: - 달력
+
+private struct CollectCalendar: View {
+    @Binding var month: Date
+    let entries: [DayEntry]
+    let trips: [Trip]
+    let matches: (DayEntry) -> Bool
+    let onSelect: (Date) -> Void
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+
+    private var entriesByDate: [Date: DayEntry] {
+        Dictionary(entries.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private var monthEntries: [DayEntry] {
+        entries
+            .filter { Calendar.current.isDate($0.date, equalTo: month, toGranularity: .month) }
+            .sorted { $0.date < $1.date }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                monthHeader
+                VStack(spacing: 6) {
+                    LazyVGrid(columns: columns) {
+                        ForEach(Array(["일", "월", "화", "수", "목", "금", "토"].enumerated()), id: \.offset) { index, name in
+                            Text(name)
+                                .font(LVFont.sans(11))
+                                .foregroundStyle(index == 0 ? Theme.record : Theme.muted)
+                        }
+                    }
+                    LazyVGrid(columns: columns, spacing: 4) {
+                        ForEach(Array(month.calendarGridDays.enumerated()), id: \.offset) { _, day in
+                            if let day {
+                                let entry = entriesByDate[day]
+                                Button { onSelect(day) } label: {
+                                    ColorDayCell(
+                                        date: day,
+                                        entry: entry,
+                                        trip: trips.first { $0.contains(day) },
+                                        dimmed: entry.map { !matches($0) } ?? true
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                Color.clear.frame(height: 62)
+                            }
+                        }
+                    }
+                }
+                if !monthEntries.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionHeader(title: "이번 달의 색")
+                        HStack(spacing: 0) {
+                            ForEach(monthEntries) { entry in
+                                DayColor.color(for: entry)
+                            }
+                        }
+                        .frame(height: 18)
+                        .clipShape(.capsule)
+                        .accessibilityHidden(true)
+                    }
+                }
+                let specials = monthEntries.filter(\.isSpecial)
+                if !specials.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        SectionHeader(title: "이번 달 특별한 날", trailing: "\(specials.count)")
+                        ForEach(specials) { entry in
+                            Button { onSelect(entry.date) } label: {
+                                HStack(spacing: 10) {
+                                    Circle().fill(DayColor.color(for: entry)).frame(width: 10, height: 10)
+                                    Text(entry.special!.kind.emoji)
+                                    Text(entry.special!.title ?? entry.special!.kind.label)
+                                        .font(LVFont.sans(15, .medium))
+                                        .foregroundStyle(Theme.ink)
+                                    Spacer()
+                                    Text(entry.date.koString("M.d"))
+                                        .font(LVFont.mono(12))
+                                        .foregroundStyle(Theme.muted)
+                                }
+                                .card(padding: 14)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 24)
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30).onEnded { value in
+                guard abs(value.translation.width) > 80,
+                      abs(value.translation.width) > abs(value.translation.height) * 2 else { return }
+                shiftMonth(value.translation.width < 0 ? 1 : -1)
+            }
+        )
+        .task(id: month) {
+            // 아직 열어 보지 않은 날도 앨범아트에서 그날의 색을 채운다
+            for entry in monthEntries where entry.song != nil && entry.colorHex == nil {
+                await DayColor.fillIfNeeded(entry)
+            }
+        }
+    }
+
+    private var monthHeader: some View {
+        HStack {
+            Text(month.koString("yyyy년 M월"))
+                .font(LVFont.sans(18, .bold))
+            Spacer()
+            if !Calendar.current.isDate(month, equalTo: .now, toGranularity: .month) {
+                Button("오늘") { withAnimation(.snappy) { month = Date.now.startOfMonth } }
+                    .font(LVFont.sans(13, .semibold))
+                    .foregroundStyle(Theme.ink2)
+            }
+            Button("이전 달", systemImage: "chevron.left") { shiftMonth(-1) }
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+            Button("다음 달", systemImage: "chevron.right") { shiftMonth(1) }
+                .labelStyle(.iconOnly)
+                .frame(width: 44, height: 44)
+        }
+        .foregroundStyle(Theme.ink)
+        .padding(.horizontal, 4)
+    }
+
+    private func shiftMonth(_ offset: Int) {
+        withAnimation(.snappy) { month = month.adding(months: offset) }
+    }
+}
+
+/// 그날의 색으로 채운 달력 칸: 날짜 · 기분 · 별 · 여행 띠
+private struct ColorDayCell: View {
+    let date: Date
+    let entry: DayEntry?
+    let trip: Trip?
+    let dimmed: Bool
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(date.koString("d"))
+                .font(LVFont.mono(11, date.isToday ? .medium : .regular))
+                .foregroundStyle(entry == nil ? Theme.muted : Theme.ink)
+            Text(entry?.mood?.emoji ?? " ")
+                .font(.system(size: 17))
+                .frame(height: 22)
+            Spacer(minLength: 0)
+            tripBand
+        }
+        .padding(.top, 5)
+        .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62)
+        .background(entry.map { DayColor.color(for: $0) } ?? Theme.card, in: .rect(cornerRadius: 10))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10)
+                .stroke(date.isToday ? Theme.ink : (entry == nil ? Theme.border.opacity(0.6) : .clear),
+                        lineWidth: date.isToday ? 2 : 1)
+        }
+        .overlay(alignment: .topTrailing) {
+            if entry?.isSpecial == true {
+                Image(systemName: "star.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(Theme.record)
+                    .padding(4)
+            }
+        }
+        .clipShape(.rect(cornerRadius: 10))
+        .opacity(dimmed && entry != nil ? 0.3 : 1)
+        .contentShape(.rect)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    @ViewBuilder
+    private var tripBand: some View {
+        if let trip {
+            Theme.tripColor(trip).frame(height: 4)
+        } else {
+            Color.clear.frame(height: 4)
+        }
+    }
+
+    private var accessibilityText: String {
+        var parts = [date.koString("M월 d일 EEEE")]
+        if let mood = entry?.mood?.emoji { parts.append("기분 \(mood)") }
+        if entry == nil { parts.append("기록 없음") }
+        if let special = entry?.special { parts.append("특별한 날 \(special.displayText)") }
+        if let trip { parts.append("\(trip.title) 여행") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+// MARK: - 지도
+
+private struct CollectMap: View {
+    let entries: [DayEntry]
+    let onOpen: (Date) -> Void
+    @State private var selected: DayEntry?
+
+    /// 좌표가 확인된 첫 장소를 그날의 대표 위치로 쓴다 (모호한 장소는 찍지 않는다)
+    private var pins: [(entry: DayEntry, coordinate: CLLocationCoordinate2D)] {
+        entries.compactMap { entry in
+            guard let place = entry.places.first(where: { $0.hasCoordinate && $0.confirmed }) else { return nil }
+            return (entry, CLLocationCoordinate2D(latitude: place.latitude!, longitude: place.longitude!))
+        }
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Map(initialPosition: .automatic) {
+                ForEach(pins, id: \.entry.id) { pin in
+                    Annotation(pin.entry.date.koString("M.d"), coordinate: pin.coordinate) {
+                        Button {
+                            withAnimation(.snappy) { selected = pin.entry }
+                        } label: {
+                            let isSelected = selected?.id == pin.entry.id
+                            Text(pin.entry.mood?.emoji ?? "·")
+                                .font(.system(size: isSelected ? 22 : 16))
+                                .frame(width: isSelected ? 48 : 34, height: isSelected ? 48 : 34)
+                                .background(DayColor.color(for: pin.entry), in: .circle)
+                                .overlay(Circle().stroke(isSelected ? Theme.ink : .white, lineWidth: isSelected ? 3 : 2))
+                                .overlay(alignment: .topTrailing) {
+                                    if pin.entry.isSpecial {
+                                        Image(systemName: "star.fill")
+                                            .font(.system(size: 10))
+                                            .foregroundStyle(Theme.record)
+                                            .offset(x: 2, y: -2)
+                                    }
+                                }
+                                .shadow(color: .black.opacity(0.18), radius: 3, y: 2)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .clipShape(.rect(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
+
+            if pins.isEmpty {
+                EmptyStateCard(icon: "map", title: "지도에 표시할 날이 없어요", message: "장소 위치가 확인된 날만 지도에 보여요.")
+                    .padding(12)
+            } else if let selected {
+                Button { onOpen(selected.date) } label: {
+                    HStack(spacing: 12) {
+                        RoundedRectangle(cornerRadius: 10)
+                            .fill(DayColor.color(for: selected))
+                            .frame(width: 52, height: 52)
+                            .overlay(Text(selected.mood?.emoji ?? "").font(.system(size: 24)))
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(selected.date.koString("M월 d일 EEEE") + (selected.places.first.map { " · \($0.name)" } ?? ""))
+                                .font(LVFont.mono(11))
+                                .foregroundStyle(Theme.muted)
+                            Text(selected.summary ?? "")
+                                .font(LVFont.sans(14, .semibold))
+                                .foregroundStyle(Theme.ink)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    .card(padding: 12)
+                }
+                .buttonStyle(.plain)
+                .padding(12)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 12)
+    }
+}
+
+extension Date {
+    var startOfMonth: Date {
+        Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: self))!
+    }
+
+    func adding(months: Int) -> Date {
+        Calendar.current.date(byAdding: .month, value: months, to: self)!
+    }
+
+    /// 일요일 시작 7열 그리드. 앞쪽 빈칸은 nil.
+    var calendarGridDays: [Date?] {
+        let calendar = Calendar.current
+        let first = startOfMonth
+        let leading = calendar.component(.weekday, from: first) - 1
+        let count = calendar.range(of: .day, in: .month, for: first)!.count
+        return Array(repeating: nil, count: leading) + (0..<count).map { first.adding(days: $0) }
+    }
+}
+
+#Preview {
+    CollectTab()
+        .environment(AppRouter())
+        .modelContainer(SampleData.previewContainer)
+}

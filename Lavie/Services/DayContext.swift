@@ -33,6 +33,7 @@ struct DayContext {
     - 기존 블록과 같은 일이면 update(target=id, 바뀐 필드만. people은 기존+새 전체). 새 일이면 add. 취소한 일이면 remove.
     - mood: 하루 전체 기분 얼굴 이모지 하나. [요약]에 기분이 있고 새 입력으로 바뀌지 않으면 빈 문자열.
     - songTitle · songArtist: 말에 노래 · 음악이 나올 때만.
+    - special · specialTitle: 공연 · 전시 · 경기 · 생일/기념일 · 처음 해본 일처럼 특별한 날일 때만. 평범한 날은 none.
     - weather: 날씨 언급이 있을 때만.
 
     예) [기존] b1|dinner||을지로에서 맥주|@을지로|#맥주|+민지

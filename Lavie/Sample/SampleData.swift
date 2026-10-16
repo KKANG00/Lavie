@@ -76,6 +76,13 @@ enum SampleData {
         addSimpleDay(context, today.adding(days: -2), mood: "😮‍💨", weather: .rain, summary: "비 와서 하루 종일 집. 밀린 빨래와 정리.", blocks: [
             Block(slot: .afternoon, text: "밀린 빨래, 방 정리", place: home),
         ])
+        let concert = addSimpleDay(context, today.adding(days: -6), mood: "🤩", weather: .clear, summary: "기다리던 데이식스 콘서트. 떼창하다 목이 다 쉬었다.", blocks: [
+            Block(slot: .afternoon, approxMinutes: 16 * 60, text: "굿즈 줄 서기", place: Place(name: "KSPO DOME", latitude: 37.5196, longitude: 127.1272), people: [Person(name: "민지")]),
+            Block(slot: .dinner, approxMinutes: 18 * 60, text: "공연 전 김밥으로 저녁", foodName: "김밥", place: Place(name: "올림픽공원", latitude: 37.5206, longitude: 127.1214), people: [Person(name: "민지")]),
+            Block(slot: .night, approxMinutes: 19 * 60, text: "데이식스 콘서트", place: Place(name: "KSPO DOME", latitude: 37.5196, longitude: 127.1272), people: [Person(name: "민지")]),
+        ])
+        concert.special = SpecialDay(kind: .concert, title: "데이식스 콘서트")
+        concert.song = Song(title: "예뻤어", artist: "데이식스", source: .ai)
         addSimpleDay(context, today.adding(days: -4), mood: "🤩", weather: .clear, summary: "한강에서 자전거 타고 치맥.", blocks: [
             Block(slot: .afternoon, approxMinutes: 16 * 60, text: "뚝섬 한강공원 자전거", place: Place(name: "뚝섬한강공원", latitude: 37.5295, longitude: 127.0695)),
             Block(slot: .dinner, approxMinutes: 19 * 60, text: "한강 치맥", foodName: "치킨", place: Place(name: "뚝섬한강공원", latitude: 37.5295, longitude: 127.0695), people: [Person(name: "준호")]),

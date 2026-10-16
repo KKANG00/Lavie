@@ -78,7 +78,7 @@ struct RecordScreen: View {
             transcriptCard
             detectedChips
             if mode == .voice { recorderBar }
-            Button(isAppending ? "덧붙여서 정리하기" : "하루 정리하기", action: organize)
+            Button(isAppending ? "더해서 정리하기" : "하루 정리하기", action: organize)
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording || isParsing)
                 .opacity(transcript.isEmpty || isRecording ? 0.4 : 1)
@@ -110,7 +110,7 @@ struct RecordScreen: View {
             }
             .accessibilityLabel("닫기")
             Spacer()
-            Text(date.koString(isAppending ? "M월 d일 덧붙이기" : "M월 d일 기록하기"))
+            Text(date.koString(isAppending ? "M월 d일 더 기록하기" : "M월 d일 기록하기"))
                 .font(LVFont.sans(15, .semibold))
             Spacer()
             Color.clear.frame(width: 44, height: 44)
@@ -229,7 +229,7 @@ struct RecordScreen: View {
         let count = { (kind: TranscriptEntity.Kind) in Set(entities.filter { $0.kind == kind }.map(\.text)).count }
         if !entities.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                Text("AI가 찾은 것")
+                Text("찾은 것")
                     .font(LVFont.sans(13))
                     .foregroundStyle(Theme.muted)
                 HStack(spacing: 6) {
@@ -281,7 +281,7 @@ struct RecordScreen: View {
             Theme.background.opacity(0.85).ignoresSafeArea()
             VStack(spacing: 12) {
                 ProgressView()
-                Text(isAppending ? "기존 기록에 덧붙이는 중…" : "하루를 정리하고 있어요…")
+                Text(isAppending ? "기존 기록에 더하는 중…" : "하루를 정리하고 있어요…")
                     .font(LVFont.sans(15, .medium))
                     .foregroundStyle(Theme.ink2)
             }

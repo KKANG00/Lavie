@@ -28,7 +28,7 @@ struct DaySummaryCard: View {
         Button(action: onPickMood) {
             SummaryTile(
                 label: "기분",
-                caption: entry.mood.map { $0.source == .user ? "직접 고름" : "AI 추천" } ?? "탭해서 고르기"
+                caption: entry.mood.map { $0.source == .user ? "직접 고름" : "추천" } ?? "탭해서 고르기"
             ) {
                 Text(entry.mood?.emoji ?? "🙂")
                     .font(.system(size: 30))
@@ -127,7 +127,7 @@ struct DaySummaryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(entry.song.map { "오늘의 음악 \($0.displayText), 바꾸기" } ?? "오늘의 음악 추가")
-        .task(id: entry.song?.title) { await fetchArtworkIfNeeded() }
+        .task(id: "\(entry.song?.title ?? "")|\(entry.colorHex ?? "")") { await fetchArtworkIfNeeded() }
     }
 
     private var albumArt: some View {
@@ -153,14 +153,8 @@ struct DaySummaryCard: View {
         .accessibilityHidden(true)
     }
 
-    /// 노래가 정해졌는데 앨범아트가 없으면 한 번 찾아 둔다
     private func fetchArtworkIfNeeded() async {
-        guard let song = entry.song, song.artworkURL == nil, song.artworkSearched != true else { return }
-        let match = try? await MusicArtwork.search(title: song.title, artist: song.artist)
-        guard entry.song?.title == song.title else { return }
-        entry.song?.artworkURL = match?.artworkURL
-        entry.song?.trackURL = match?.trackURL
-        entry.song?.artworkSearched = true
+        await DayColor.fillIfNeeded(entry)
     }
 }
 
@@ -251,11 +245,12 @@ struct SongEditSheet: View {
                     TextField("노래 제목", text: $title)
                     TextField("가수 (선택)", text: $artist)
                 } footer: {
-                    Text("말로 기록할 때 노래를 언급하면 자동으로 채워져요.")
+                    Text("기록할 때 노래를 언급하면 자동으로 채워져요.")
                 }
                 if entry.song != nil {
                     Section {
                         Button("음악 지우기", role: .destructive) {
+                            if entry.colorIsUser != true { entry.colorHex = nil }
                             entry.song = nil
                             entry.touch()
                             dismiss()
@@ -283,6 +278,7 @@ struct SongEditSheet: View {
 
     private func save() {
         let cleanArtist = artist.trimmingCharacters(in: .whitespaces)
+        if entry.colorIsUser != true { entry.colorHex = nil } // 새 노래 앨범아트로 다시 계산
         entry.song = Song(
             title: title.trimmingCharacters(in: .whitespaces),
             artist: cleanArtist.isEmpty ? nil : cleanArtist,

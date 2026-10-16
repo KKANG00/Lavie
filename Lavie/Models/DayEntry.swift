@@ -16,6 +16,14 @@ final class DayEntry {
     var mood: DayMood?
     /// 그날의 음악
     var song: Song?
+    /// 특별한 날 (사용자가 별을 찍어야 확정)
+    var special: SpecialDay?
+    /// AI가 제안한 특별한 날. 사용자가 표시하거나 닫기 전까지 배너로 보인다
+    var specialSuggestion: SpecialDay?
+    /// 그날의 색 (#RRGGBB, 파스텔로 보정된 값). nil이면 기분 기본 색
+    var colorHex: String?
+    /// 사용자가 직접 고른 색이면 true (자동 계산이 덮어쓰지 않는다)
+    var colorIsUser: Bool?
     var inputs: [RawInput]
     @Relationship(deleteRule: .cascade, inverse: \Block.day)
     var blocks: [Block]
@@ -37,6 +45,14 @@ final class DayEntry {
     /// 시간순으로 정렬한 모든 블록
     var orderedBlocks: [Block] {
         Slot.allCases.flatMap { blocks(in: $0) }
+    }
+
+    var isSpecial: Bool { special != nil }
+
+    func setColor(_ hex: String?, byUser: Bool) {
+        colorHex = hex
+        colorIsUser = byUser && hex != nil
+        touch()
     }
 
     func setMood(_ emoji: String) {

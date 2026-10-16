@@ -21,12 +21,6 @@ struct DayTab: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Text("라비")
-                        .font(LVFont.sans(17, .bold))
-                        .foregroundStyle(Theme.ink)
-                        .fixedSize()
-                }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("이전 날", systemImage: "chevron.left") {
                         router.selectedDate = router.selectedDate.adding(days: -1)
@@ -60,6 +54,8 @@ struct DayScreen: View {
     @State private var showSongEditor = false
     @State private var showMap = false
     @State private var showTripSheet = false
+    @State private var showSpecialSheet = false
+    @State private var showColorSheet = false
     @State private var collapsed: Set<Slot> = []
 
     init(date: Date, showsTripLink: Bool = true, onShiftDay: ((Int) -> Void)? = nil) {
@@ -133,6 +129,18 @@ struct DayScreen: View {
         .sheet(isPresented: $showMap) {
             RouteMapSheet(title: date.koString("M월 d일 다닌 곳"), stops: RouteStop.stops(for: entry?.places ?? []))
         }
+        .sheet(isPresented: $showSpecialSheet) {
+            if let entry {
+                SpecialDaySheet(entry: entry)
+                    .presentationDetents([.medium, .large])
+            }
+        }
+        .sheet(isPresented: $showColorSheet) {
+            if let entry {
+                DayColorSheet(entry: entry)
+                    .presentationDetents([.height(300)])
+            }
+        }
         .sheet(isPresented: $showTripSheet) {
             TripEditSheet(trip: nil, defaultStart: date)
         }
@@ -147,6 +155,9 @@ struct DayScreen: View {
                     .font(LVFont.sans(26, .bold))
                     .foregroundStyle(Theme.ink)
                 Spacer()
+                if let entry, !entry.blocks.isEmpty {
+                    DayHeaderActions(entry: entry, onEditSpecial: { showSpecialSheet = true }, onEditColor: { showColorSheet = true })
+                }
                 if !date.isToday, onShiftDay != nil {
                     Button("오늘") { router.selectedDate = Date.now.startOfDay }
                         .font(LVFont.sans(13, .semibold))
@@ -161,8 +172,17 @@ struct DayScreen: View {
                     .font(LVFont.sans(14))
                     .foregroundStyle(Theme.muted)
             }
-            if let trip {
-                tripBadge(trip)
+            if trip != nil || entry?.special != nil {
+                HStack(spacing: 6) {
+                    if let trip { tripBadge(trip) }
+                    if let special = entry?.special {
+                        SpecialBadge(special: special) { showSpecialSheet = true }
+                    }
+                }
+            }
+            if let entry, entry.special == nil, let suggestion = entry.specialSuggestion {
+                SpecialSuggestionBanner(entry: entry, suggestion: suggestion)
+                    .padding(.top, 6)
             }
         }
         .padding(.top, 4)
@@ -221,7 +241,7 @@ struct DayScreen: View {
     private func summaryCard(_ entry: DayEntry) -> some View {
         if let summary = entry.summary {
             VStack(alignment: .leading, spacing: 10) {
-                TagLabel(text: "AI 한 줄 요약")
+                TagLabel(text: "하루 요약")
                 Text(summary)
                     .font(LVFont.sans(16))
                     .lineSpacing(5)
@@ -257,7 +277,7 @@ struct DayScreen: View {
             Button {
                 showRecord = true
             } label: {
-                Label(hasContent ? "말로 덧붙이기" : "말로 기록하기", systemImage: "mic")
+                Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "mic")
             }
             .buttonStyle(PrimaryButtonStyle())
 

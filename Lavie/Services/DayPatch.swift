@@ -32,6 +32,12 @@ nonisolated struct DayPatch: Sendable {
     @Guide(description: "그 노래의 가수. 모르면 빈 문자열")
     var songArtist: String = ""
 
+    @Guide(description: "공연 · 전시 · 경기 · 생일/기념일 · 처음 해본 일처럼 특별한 날이면 그 종류, 아니면 none")
+    var special: PatchSpecial = .none
+
+    @Guide(description: "특별한 날이면 짧은 제목(예: 데이식스 콘서트). 아니면 빈 문자열")
+    var specialTitle: String = ""
+
     /// 선택 필드면 모델이 아무 값이나 채워서(실측) 필수 + none으로 둔다
     @Guide(description: "말 속에 날씨 언급이 있을 때만 해당 값. 언급이 없으면 none")
     var weather: PatchWeather = .none
@@ -90,6 +96,23 @@ nonisolated enum PatchKind: Sendable {
     case activity, meal
 
     var kind: BlockKind { self == .meal ? .meal : .activity }
+}
+
+@Generable
+nonisolated enum PatchSpecial: Sendable {
+    case none, concert, exhibition, sports, anniversary, first, other
+
+    var kind: SpecialKind? {
+        switch self {
+        case .none: nil
+        case .concert: .concert
+        case .exhibition: .exhibition
+        case .sports: .sports
+        case .anniversary: .anniversary
+        case .first: .first
+        case .other: .other
+        }
+    }
 }
 
 @Generable

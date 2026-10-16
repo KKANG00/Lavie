@@ -149,6 +149,43 @@ nonisolated struct Song: Codable, Hashable {
     }
 }
 
+/// 특별한 날 종류 (PRD §4.6.2)
+nonisolated enum SpecialKind: String, Codable, CaseIterable {
+    case concert, exhibition, sports, anniversary, first, other
+
+    var label: String {
+        switch self {
+        case .concert: "공연"
+        case .exhibition: "전시"
+        case .sports: "경기"
+        case .anniversary: "기념일"
+        case .first: "처음 해본 일"
+        case .other: "기타"
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .concert: "🎤"
+        case .exhibition: "🖼️"
+        case .sports: "🏟️"
+        case .anniversary: "🎂"
+        case .first: "🌱"
+        case .other: "✨"
+        }
+    }
+}
+
+/// 사용자가 별을 찍은 날. 제목은 선택("데이식스 콘서트")
+nonisolated struct SpecialDay: Codable, Hashable {
+    var kind: SpecialKind
+    var title: String?
+
+    var displayText: String {
+        title.map { "\(kind.label) · \($0)" } ?? kind.label
+    }
+}
+
 nonisolated enum InputKind: String, Codable {
     case voice, text
 }

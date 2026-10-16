@@ -116,3 +116,35 @@ struct DayPatchGuardTests {
         #expect(!DayPatch(summary: "요약", changes: [BlockChange(action: .remove, target: "b3")]).isBlank)
     }
 }
+
+@MainActor
+struct SpecialDayTests {
+    @Test func aiOnlySuggestsSpecialDay() throws {
+        let container = try ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let entry = DayEntry(date: .now)
+        container.mainContext.insert(entry)
+        let context = DayContext.make(date: .now, entry: entry, newInput: "", photos: [])
+        let patch = DayPatch(summary: "콘서트 다녀옴", changes: [], special: .concert, specialTitle: "데이식스 콘서트")
+        DayComposer.apply(patch, to: entry, context: context, resolver: SamplePlaceResolver())
+
+        #expect(entry.special == nil)
+        #expect(entry.specialSuggestion == SpecialDay(kind: .concert, title: "데이식스 콘서트"))
+    }
+
+    @Test func confirmedSpecialDayIsNotReSuggested() throws {
+        let container = try ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let entry = DayEntry(date: .now)
+        container.mainContext.insert(entry)
+        entry.special = SpecialDay(kind: .anniversary, title: "생일")
+        let context = DayContext.make(date: .now, entry: entry, newInput: "", photos: [])
+        DayComposer.apply(DayPatch(summary: "요약", changes: [], special: .concert), to: entry, context: context, resolver: SamplePlaceResolver())
+        #expect(entry.specialSuggestion == nil)
+        #expect(entry.special?.kind == .anniversary)
+    }
+}

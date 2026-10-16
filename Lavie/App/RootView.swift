@@ -7,7 +7,7 @@ import SwiftData
 import SwiftUI
 
 enum AppTab: Hashable {
-    case day, calendar, trips
+    case day, collect, trips
 }
 
 @Observable
@@ -18,9 +18,9 @@ final class AppRouter {
 
     init() {
         #if DEBUG
-        // 시뮬레이터 확인용: -LVTab calendar|trips
+        // 시뮬레이터 확인용: -LVTab collect|trips
         switch UserDefaults.standard.string(forKey: "LVTab") {
-        case "calendar": tab = .calendar
+        case "collect", "calendar": tab = .collect
         case "trips": tab = .trips
         default: break
         }
@@ -45,8 +45,8 @@ struct RootView: View {
             Tab("하루", systemImage: "sun.horizon", value: AppTab.day) {
                 DayTab()
             }
-            Tab("달력", systemImage: "calendar", value: AppTab.calendar) {
-                CalendarTab()
+            Tab("모아보기", systemImage: "square.grid.2x2", value: AppTab.collect) {
+                CollectTab()
             }
             Tab("여행", systemImage: "suitcase", value: AppTab.trips) {
                 TripsTab()
