@@ -2,7 +2,7 @@
 //  DaySummaryCard.swift
 //  Lavie
 //
-//  하루 요약: 기분 · 날씨 · 오늘의 음악. 하루 보기 상단.
+//  오늘 섹션: 하루 요약 · 기분 · 날씨 · 오늘의 음악을 한 카드로. 하루 보기 상단.
 //
 
 import SwiftUI
@@ -12,28 +12,54 @@ struct DaySummaryCard: View {
     var onPickMood: () -> Void
     var onEditSong: () -> Void
 
+    /// 하루 요약 → 기분 · 날씨 → 오늘의 음악을 한 장의 카드로 묶는다 (디자인 "오늘 섹션 A")
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                moodTile
-                weatherTile
+        VStack(spacing: 0) {
+            summary
+            Divider().overlay(Theme.border.opacity(0.6)).padding(.horizontal, 18)
+            HStack(spacing: 0) {
+                moodCell
+                Rectangle().fill(Theme.border.opacity(0.6)).frame(width: 1)
+                weatherCell
             }
-            songRow
+            .fixedSize(horizontal: false, vertical: true)
+            songArea
         }
+        .background(Theme.card)
+        .clipShape(.rect(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.border))
+        .shadow(color: Theme.ink.opacity(0.06), radius: 9, y: 6)
+    }
+
+    // MARK: - 하루 요약
+
+    private var summary: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("하루 요약")
+                .font(LVFont.sans(11, .semibold))
+                .tracking(1)
+                .foregroundStyle(Theme.muted)
+            Text(entry.summary ?? "기록을 정리하면 하루가 한 줄로 요약돼요.")
+                .font(LVFont.sans(17, .medium))
+                .lineSpacing(5)
+                .foregroundStyle(entry.summary == nil ? Theme.muted : Theme.ink)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 16)
     }
 
     // MARK: - 기분
 
-    private var moodTile: some View {
+    private var moodCell: some View {
         Button(action: onPickMood) {
-            SummaryTile(
-                label: "기분",
-                caption: entry.mood.map { $0.source == .user ? "직접 고름" : "추천" } ?? "탭해서 고르기"
-            ) {
-                Text(entry.mood?.emoji ?? "🙂")
-                    .font(.system(size: 30))
-                    .opacity(entry.mood == nil ? 0.35 : 1)
-            }
+            SummaryCell(
+                emoji: entry.mood?.emoji ?? "🙂",
+                dimmed: entry.mood == nil,
+                caption: "기분",
+                value: entry.mood.map { $0.source == .user ? "직접 고름" : "추천" } ?? "탭해서 고르기"
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("오늘 기분 \(entry.mood?.emoji ?? "없음"), 바꾸기")
@@ -41,31 +67,25 @@ struct DaySummaryCard: View {
 
     // MARK: - 날씨
 
-    private var weatherTile: some View {
+    private var weatherCell: some View {
         Menu {
             ForEach(WeatherCondition.allCases, id: \.self) { condition in
                 Button("\(condition.emoji) \(condition.label)") { setWeather(condition) }
             }
         } label: {
-            SummaryTile(label: "날씨", caption: weatherCaption) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(entry.weather?.condition.emoji ?? "🌤️")
-                        .font(.system(size: 26))
-                        .opacity(entry.weather == nil ? 0.35 : 1)
-                    Text(weatherTitle)
-                        .font(LVFont.sans(14, .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                }
-            }
+            SummaryCell(
+                emoji: entry.weather?.condition.emoji ?? "🌤️",
+                dimmed: entry.weather == nil,
+                caption: weatherCaption,
+                value: weatherTitle
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("날씨 \(weatherTitle), 바꾸기")
     }
 
     private var weatherTitle: String {
-        guard let weather = entry.weather else { return "없음" }
+        guard let weather = entry.weather else { return "탭해서 고르기" }
         var text = weather.condition.label
         if let high = weather.tempHigh, let low = weather.tempLow {
             text += " \(Int(high))°/\(Int(low))°"
@@ -74,12 +94,10 @@ struct DaySummaryCard: View {
     }
 
     private var weatherCaption: String {
-        guard let weather = entry.weather else { return "탭해서 고르기" }
-        let location = weather.locationName.map { "\($0) · " } ?? ""
+        guard let weather = entry.weather else { return "날씨" }
+        let location = weather.locationName.map { " · \($0)" } ?? ""
         switch weather.source {
-        case .api: return location + "자동"
-        case .ai: return location + "말에서 찾음"
-        case .user: return location + "직접 고름"
+        case .api, .ai, .user: return "날씨" + location
         }
     }
 
@@ -91,51 +109,55 @@ struct DaySummaryCard: View {
         entry.touch()
     }
 
-    // MARK: - 오늘의 음악
+    // MARK: - 오늘의 음악 (그날의 색 바탕)
 
-    private var songRow: some View {
+    private var songArea: some View {
         Button(action: onEditSong) {
-            HStack(spacing: 12) {
+            VStack(spacing: 10) {
+                Text("오늘의 음악")
+                    .font(LVFont.sans(11))
+                    .tracking(2)
+                    .foregroundStyle(Theme.ink2)
                 albumArt
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("오늘의 음악")
-                        .font(LVFont.sans(11))
-                        .foregroundStyle(Theme.muted)
-                    if let song = entry.song {
+                if let song = entry.song {
+                    VStack(spacing: 2) {
                         Text(song.title)
-                            .font(LVFont.sans(15, .semibold))
+                            .font(LVFont.sans(17, .bold))
                             .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
                         if let artist = song.artist {
                             Text(artist)
-                                .font(LVFont.sans(12))
+                                .font(LVFont.sans(13))
                                 .foregroundStyle(Theme.ink2)
-                                .lineLimit(1)
                         }
-                    } else {
-                        Text("오늘 들은 노래를 남겨보세요")
-                            .font(LVFont.sans(14))
-                            .foregroundStyle(Theme.muted)
                     }
+                    .multilineTextAlignment(.center)
+                    .lineLimit(1)
+                } else {
+                    Text("오늘 들은 노래를 남겨보세요")
+                        .font(LVFont.sans(14))
+                        .foregroundStyle(Theme.ink2)
                 }
-                Spacer()
-                Image(systemName: entry.song == nil ? "plus" : "chevron.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Theme.muted)
             }
-            .card(padding: 12)
+            .frame(maxWidth: .infinity)
+            .padding(18)
+            .background(DayColor.color(for: entry))
+            .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(entry.song.map { "오늘의 음악 \($0.displayText), 바꾸기" } ?? "오늘의 음악 추가")
-        .task(id: "\(entry.song?.title ?? "")|\(entry.colorHex ?? "")") { await fetchArtworkIfNeeded() }
+        .task(id: "\(entry.song?.title ?? "")|\(entry.colorHex ?? "")") { await DayColor.fillIfNeeded(entry) }
     }
 
     private var albumArt: some View {
-        let placeholder = Image(systemName: "music.note")
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(Theme.musicFg)
-            .frame(width: 56, height: 56)
-            .background(Theme.musicBg, in: .rect(cornerRadius: 10))
+        let side: CGFloat = 120
+        let placeholder = RoundedRectangle(cornerRadius: 12)
+            .fill(Theme.card.opacity(0.6))
+            .frame(width: side, height: side)
+            .overlay(
+                Image(systemName: entry.song == nil ? "plus" : "music.note")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(Theme.musicFg)
+            )
         return Group {
             if let url = entry.song?.artworkURL {
                 AsyncImage(url: url) { image in
@@ -143,41 +165,45 @@ struct DaySummaryCard: View {
                 } placeholder: {
                     placeholder
                 }
-                .frame(width: 56, height: 56)
-                .clipShape(.rect(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
+                .frame(width: side, height: side)
+                .clipShape(.rect(cornerRadius: 12))
+                .shadow(color: Theme.ink.opacity(0.25), radius: 11, y: 10)
             } else {
                 placeholder
             }
         }
         .accessibilityHidden(true)
     }
-
-    private func fetchArtworkIfNeeded() async {
-        await DayColor.fillIfNeeded(entry)
-    }
 }
 
-/// 기분 · 날씨 공통 칸
-private struct SummaryTile<Content: View>: View {
-    let label: String
+/// 기분 · 날씨 칸: 이모지 + 작은 설명 + 값
+private struct SummaryCell: View {
+    let emoji: String
+    var dimmed = false
     let caption: String
-    @ViewBuilder var content: Content
+    let value: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(LVFont.sans(11))
-                .foregroundStyle(Theme.muted)
-            content
-                .frame(height: 34)
-            Text(caption)
-                .font(LVFont.sans(11))
-                .foregroundStyle(Theme.muted)
-                .lineLimit(1)
+        HStack(spacing: 10) {
+            Text(emoji)
+                .font(.system(size: 26))
+                .opacity(dimmed ? 0.35 : 1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(caption)
+                    .font(LVFont.sans(11))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+                Text(value)
+                    .font(LVFont.sans(14, .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card(padding: 12)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 14)
+        .contentShape(.rect)
     }
 }
 

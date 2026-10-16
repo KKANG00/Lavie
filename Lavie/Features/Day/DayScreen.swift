@@ -79,7 +79,6 @@ struct DayScreen: View {
                     DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
                     // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
                     if trip != nil { routeCard(entry) }
-                    summaryCard(entry)
                     ForEach(Slot.allCases) { slot in
                         SlotSection(
                             slot: slot,
@@ -238,20 +237,6 @@ struct DayScreen: View {
             .background(Theme.card)
             .clipShape(.rect(cornerRadius: Theme.radius))
             .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
-        }
-    }
-
-    @ViewBuilder
-    private func summaryCard(_ entry: DayEntry) -> some View {
-        if let summary = entry.summary {
-            VStack(alignment: .leading, spacing: 10) {
-                TagLabel(text: "하루 요약")
-                Text(summary)
-                    .font(LVFont.sans(16))
-                    .lineSpacing(5)
-                    .foregroundStyle(Theme.ink)
-            }
-            .card()
         }
     }
 
