@@ -36,3 +36,6 @@ DerivedData/
 
 # Claude API 키 plist (예시: Config/Secrets.example.plist)
 Lavie/Config/Secrets.plist
+
+# 평가 샘플 (개인 일기 포함, 로컬 전용)
+LavieTests/Eval/samples.json
