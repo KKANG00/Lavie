@@ -24,7 +24,7 @@ struct DayPhotosSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "그날 사진", trailing: access.canRead ? "\(photos.count)장" : nil)
+            SectionHeader(title: "오늘의 사진", trailing: access.canRead ? "\(photos.count)장" : nil)
             switch access {
             case .notDetermined:
                 Button {
@@ -33,7 +33,7 @@ struct DayPhotosSection: View {
                         reload()
                     }
                 } label: {
-                    Label("그날 사진 불러오기", systemImage: "photo.on.rectangle")
+                    Label("오늘의 사진 불러오기", systemImage: "photo.on.rectangle")
                         .font(LVFont.sans(14, .semibold))
                         .foregroundStyle(Theme.ink2)
                         .frame(maxWidth: .infinity, minHeight: 48)
@@ -41,7 +41,7 @@ struct DayPhotosSection: View {
                         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
                 }
             case .denied:
-                Text("사진 권한이 꺼져 있어요. 설정 앱에서 허용하면 그날 사진을 붙일 수 있어요.")
+                Text("사진 권한이 꺼져 있어요. 설정 앱에서 허용하면 오늘의 사진을 붙일 수 있어요.")
                     .font(LVFont.sans(13))
                     .foregroundStyle(Theme.muted)
             case .granted, .limited:
@@ -161,7 +161,7 @@ struct BlockPhotoPicker: View {
             }
 
             if access.canRead, !dayPhotos.isEmpty {
-                Text("그날 사진")
+                Text("오늘의 사진")
                     .font(LVFont.sans(12))
                     .foregroundStyle(Theme.muted)
                 LazyVGrid(columns: columns, spacing: 6) {
@@ -188,7 +188,7 @@ struct BlockPhotoPicker: View {
                     }
                 }
             } else if access == .notDetermined {
-                Button("그날 사진 불러오기") {
+                Button("오늘의 사진 불러오기") {
                     Task {
                         access = await PhotoLibrary.requestAccess()
                         dayPhotos = PhotoLibrary.dayPhotos(for: date)

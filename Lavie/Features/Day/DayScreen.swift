@@ -56,6 +56,8 @@ struct DayScreen: View {
     @State private var showTripSheet = false
     @State private var showSpecialSheet = false
     @State private var showColorSheet = false
+    /// 좌우로 넘기는 중이면 블록 · 버튼 탭을 무시한다 (넘기다 시트가 열리던 문제)
+    @State private var isSwiping = false
     @State private var collapsed: Set<Slot> = []
 
     init(date: Date, showsTripLink: Bool = true, onShiftDay: ((Int) -> Void)? = nil) {
@@ -74,7 +76,7 @@ struct DayScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 if let entry, !entry.blocks.isEmpty {
-                    DaySummaryCard(entry: entry, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
+                    DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
                     // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
                     if trip != nil { routeCard(entry) }
                     summaryCard(entry)
@@ -84,8 +86,8 @@ struct DayScreen: View {
                             blocks: entry.blocks(in: slot),
                             isCollapsed: collapsed.contains(slot),
                             onToggle: { toggle(slot) },
-                            onEdit: { editTarget = .existing($0) },
-                            onAdd: { editTarget = .new(slot) },
+                            onEdit: { block in tap { editTarget = .existing(block) }() },
+                            onAdd: tap { editTarget = .new(slot) },
                             onMove: { move($0, to: $1) },
                             onDelete: { delete($0) }
                         )
@@ -158,7 +160,7 @@ struct DayScreen: View {
                     .foregroundStyle(Theme.ink)
                 Spacer()
                 if let entry, !entry.blocks.isEmpty {
-                    DayHeaderActions(entry: entry, onEditSpecial: { showSpecialSheet = true }, onEditColor: { showColorSheet = true })
+                    DayHeaderActions(entry: entry, onEditSpecial: tap { showSpecialSheet = true }, onEditColor: tap { showColorSheet = true })
                 }
                 if !date.isToday, onShiftDay != nil {
                     Button("오늘") { router.selectedDate = Date.now.startOfDay }
@@ -178,7 +180,7 @@ struct DayScreen: View {
                 HStack(spacing: 6) {
                     if let trip { tripBadge(trip) }
                     if let special = entry?.special {
-                        SpecialBadge(special: special) { showSpecialSheet = true }
+                        SpecialBadge(special: special, onTap: tap { showSpecialSheet = true })
                     }
                 }
             }
@@ -312,13 +314,37 @@ struct DayScreen: View {
     // MARK: - Actions
 
     private var swipeToChangeDay: some Gesture {
-        DragGesture(minimumDistance: 30)
+        DragGesture(minimumDistance: 10)
+            .onChanged { value in
+                guard onShiftDay != nil, !isSwiping else { return }
+                let dx = value.translation.width, dy = value.translation.height
+                if abs(dx) > 12, abs(dx) > abs(dy) {
+                    isSwiping = true
+                    // 제스처가 취소돼 onEnded가 안 와도 탭이 영영 막히지 않게
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.5))
+                        isSwiping = false
+                    }
+                }
+            }
             .onEnded { value in
+                defer {
+                    // 손을 뗀 직후 들어오는 버튼 탭까지 막고 풀어 준다
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        isSwiping = false
+                    }
+                }
                 guard let onShiftDay else { return }
                 let dx = value.translation.width, dy = value.translation.height
                 guard abs(dx) > 80, abs(dx) > abs(dy) * 2 else { return }
                 onShiftDay(dx < 0 ? 1 : -1)
             }
+    }
+
+    /// 넘기는 중이 아닐 때만 실행되는 탭 동작
+    private func tap(_ action: @escaping () -> Void) -> () -> Void {
+        { if !isSwiping { action() } }
     }
 
     private func routeSubtitle(_ entry: DayEntry) -> String {
