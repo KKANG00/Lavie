@@ -32,7 +32,7 @@ enum SampleData {
 
     static let knownPlaces = [home, cafe, lunch, office, euljiro]
 
-    static var demoPatch: DayPatch {
+    nonisolated static var demoPatch: DayPatch {
         DayPatch(
             summary: "늦잠 자고 성수에서 느긋한 아침. 회의로 지친 오후를 지나, 저녁엔 민지·준호와 을지로에서 노가리에 맥주.",
             changes: [
@@ -68,10 +68,11 @@ enum SampleData {
         ])
 
         // 최근 며칠
-        addSimpleDay(context, today.adding(days: -1), mood: "😊", weather: .partlyCloudy, summary: "연남동 산책하고 친구랑 파스타.", blocks: [
+        let yesterday = addSimpleDay(context, today.adding(days: -1), mood: "😊", weather: .partlyCloudy, summary: "연남동 산책하고 친구랑 파스타.", blocks: [
             Block(slot: .afternoon, approxMinutes: 15 * 60, text: "연남동 경의선숲길 산책", place: Place(name: "경의선숲길", latitude: 37.5600, longitude: 126.9250)),
             Block(slot: .dinner, approxMinutes: 19 * 60, text: "생면 파스타", foodName: "파스타", place: Place(name: "연남동 파스타집", latitude: 37.5627, longitude: 126.9236), people: [Person(name: "민지")]),
         ])
+        yesterday.song = Song(title: "한 페이지가 될 수 있게", artist: "데이식스", source: .ai)
         addSimpleDay(context, today.adding(days: -2), mood: "😮‍💨", weather: .rain, summary: "비 와서 하루 종일 집. 밀린 빨래와 정리.", blocks: [
             Block(slot: .afternoon, text: "밀린 빨래, 방 정리", place: home),
         ])

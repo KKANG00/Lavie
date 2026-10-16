@@ -24,6 +24,9 @@ final class AppRouter {
         case "trips": tab = .trips
         default: break
         }
+        // 시뮬레이터 확인용: -LVDaysAgo 1 → 어제
+        let daysAgo = UserDefaults.standard.integer(forKey: "LVDaysAgo")
+        if daysAgo != 0 { selectedDate = Date.now.startOfDay.adding(days: -daysAgo) }
         #endif
     }
 

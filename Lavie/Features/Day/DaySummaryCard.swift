@@ -96,11 +96,7 @@ struct DaySummaryCard: View {
     private var songRow: some View {
         Button(action: onEditSong) {
             HStack(spacing: 12) {
-                Image(systemName: "music.note")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.musicFg)
-                    .frame(width: 40, height: 40)
-                    .background(Theme.musicBg, in: .rect(cornerRadius: 10))
+                albumArt
                 VStack(alignment: .leading, spacing: 2) {
                     Text("오늘의 음악")
                         .font(LVFont.sans(11))
@@ -131,6 +127,40 @@ struct DaySummaryCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(entry.song.map { "오늘의 음악 \($0.displayText), 바꾸기" } ?? "오늘의 음악 추가")
+        .task(id: entry.song?.title) { await fetchArtworkIfNeeded() }
+    }
+
+    private var albumArt: some View {
+        let placeholder = Image(systemName: "music.note")
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(Theme.musicFg)
+            .frame(width: 56, height: 56)
+            .background(Theme.musicBg, in: .rect(cornerRadius: 10))
+        return Group {
+            if let url = entry.song?.artworkURL {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    placeholder
+                }
+                .frame(width: 56, height: 56)
+                .clipShape(.rect(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
+            } else {
+                placeholder
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// 노래가 정해졌는데 앨범아트가 없으면 한 번 찾아 둔다
+    private func fetchArtworkIfNeeded() async {
+        guard let song = entry.song, song.artworkURL == nil, song.artworkSearched != true else { return }
+        let match = try? await MusicArtwork.search(title: song.title, artist: song.artist)
+        guard entry.song?.title == song.title else { return }
+        entry.song?.artworkURL = match?.artworkURL
+        entry.song?.trackURL = match?.trackURL
+        entry.song?.artworkSearched = true
     }
 }
 

@@ -19,7 +19,7 @@ struct DayContext {
     static let maxPhotoLines = 12
 
     /// 시스템 지시문. 매 호출 같으므로 프롬프트 캐시 대상.
-    static let instructions = """
+    nonisolated static let instructions = """
     하루 기록을 시간대 블록으로 정리한다. 한국어.
     시간대: morning(~11:30) lunch afternoon dinner night. 배치: 말 속 시간 표현 > 사진 시각 > 문장 순서.
     [기존] 줄 형식 "id|시간대|시각|내용|@장소|#음식|+사람". "!"로 끝나면 사용자가 고친 블록이라 건드리지 않는다.
@@ -27,6 +27,8 @@ struct DayContext {
     규칙
     - [새 입력]의 일을 빠짐없이 블록으로. 장소나 할 일이 바뀌면 블록을 나눈다(하루 이야기면 보통 5개 이상).
     - 장소 · 음식 · 사람이 말에 나오면 place · food · people을 반드시 채운다. 점심 · 저녁 식사는 kind=meal.
+    - place는 말한 이름 그대로 쓴다(줄이거나 바꾸지 않는다).
+    - 음악 · 날씨 이야기는 블록으로 만들지 않는다(songTitle · weather로).
     - 시각은 말에 시각 표현이 있을 때만 채운다. 추측하지 않는다.
     - 기존 블록과 같은 일이면 update(target=id, 바뀐 필드만. people은 기존+새 전체). 새 일이면 add. 취소한 일이면 remove.
     - mood: 하루 전체 기분 얼굴 이모지 하나. [요약]에 기분이 있고 새 입력으로 바뀌지 않으면 빈 문자열.

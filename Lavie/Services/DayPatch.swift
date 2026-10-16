@@ -12,7 +12,7 @@ import Foundation
 import FoundationModels
 
 @Generable
-struct DayPatch {
+nonisolated struct DayPatch: Sendable {
     @Guide(description: "하루 전체를 한 문장(60자 이내)으로 요약. 기존 블록 + 새 입력 기준")
     var summary: String
 
@@ -32,13 +32,14 @@ struct DayPatch {
     @Guide(description: "그 노래의 가수. 모르면 빈 문자열")
     var songArtist: String = ""
 
-    @Guide(description: "말 속에 날씨 언급이 있을 때만. 없으면 비운다")
-    var weather: PatchWeather?
+    /// 선택 필드면 모델이 아무 값이나 채워서(실측) 필수 + none으로 둔다
+    @Guide(description: "말 속에 날씨 언급이 있을 때만 해당 값. 언급이 없으면 none")
+    var weather: PatchWeather = .none
 }
 
 /// 모든 필드를 필수로 둔다. 선택 필드는 모델이 자주 건너뛰어서(실측) 빈 값 = "없음/그대로"로 표현한다.
 @Generable
-struct BlockChange {
+nonisolated struct BlockChange: Sendable {
     var action: PatchAction
 
     @Guide(description: "update/remove면 기존 블록 id(예: b2), add면 빈 문자열")
@@ -65,12 +66,12 @@ struct BlockChange {
 }
 
 @Generable
-enum PatchAction {
+nonisolated enum PatchAction: Sendable {
     case add, update, remove
 }
 
 @Generable
-enum PatchSlot {
+nonisolated enum PatchSlot: Sendable {
     case morning, lunch, afternoon, dinner, night
 
     var slot: Slot {
@@ -85,18 +86,19 @@ enum PatchSlot {
 }
 
 @Generable
-enum PatchKind {
+nonisolated enum PatchKind: Sendable {
     case activity, meal
 
     var kind: BlockKind { self == .meal ? .meal : .activity }
 }
 
 @Generable
-enum PatchWeather {
-    case clear, partlyCloudy, cloudy, rain, snow, thunder, fog
+nonisolated enum PatchWeather: Sendable {
+    case none, clear, partlyCloudy, cloudy, rain, snow, thunder, fog
 
-    var condition: WeatherCondition {
+    var condition: WeatherCondition? {
         switch self {
+        case .none: nil
         case .clear: .clear
         case .partlyCloudy: .partlyCloudy
         case .cloudy: .cloudy
@@ -104,6 +106,21 @@ enum PatchWeather {
         case .snow: .snow
         case .thunder: .thunder
         case .fog: .fog
+        }
+    }
+}
+
+extension DayPatch {
+    /// 요약이 비었거나, 내용 없는 add · 아무것도 안 바꾸는 update가 있으면 빈 응답으로 본다
+    nonisolated var isBlank: Bool {
+        if summary.trimmingCharacters(in: .whitespaces).isEmpty { return true }
+        return changes.contains { change in
+            switch change.action {
+            case .add: change.text.isEmpty
+            case .update: change.text.isEmpty && change.place.isEmpty && change.food.isEmpty
+                && change.people.isEmpty && change.time.isEmpty
+            case .remove: change.target.isEmpty
+            }
         }
     }
 }

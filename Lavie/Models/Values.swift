@@ -8,7 +8,7 @@
 import Foundation
 
 /// 하루를 나누는 시간대 5칸 (PRD §4.3)
-enum Slot: String, Codable, CaseIterable, Identifiable {
+nonisolated enum Slot: String, Codable, CaseIterable, Identifiable {
     case morning, lunch, afternoon, dinner, night
 
     var id: String { rawValue }
@@ -54,18 +54,18 @@ enum Slot: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-enum BlockKind: String, Codable, CaseIterable {
+nonisolated enum BlockKind: String, Codable, CaseIterable {
     case activity, meal
 
     var title: String { self == .meal ? "식사" : "활동" }
 }
 
 /// AI가 만든 값인지, 사용자가 고친 값인지
-enum ValueSource: String, Codable {
+nonisolated enum ValueSource: String, Codable {
     case ai, user, api
 }
 
-struct Place: Codable, Hashable {
+nonisolated struct Place: Codable, Hashable {
     var name: String
     var latitude: Double?
     var longitude: Double?
@@ -76,11 +76,11 @@ struct Place: Codable, Hashable {
     var hasCoordinate: Bool { latitude != nil && longitude != nil }
 }
 
-struct Person: Codable, Hashable {
+nonisolated struct Person: Codable, Hashable {
     var name: String
 }
 
-struct PhotoRef: Codable, Hashable {
+nonisolated struct PhotoRef: Codable, Hashable {
     /// PHAsset.localIdentifier. 원본은 복사하지 않는다.
     var localIdentifier: String
     var takenAt: Date
@@ -88,7 +88,7 @@ struct PhotoRef: Codable, Hashable {
     var longitude: Double?
 }
 
-enum WeatherCondition: String, Codable, CaseIterable {
+nonisolated enum WeatherCondition: String, Codable, CaseIterable {
     case clear, partlyCloudy, cloudy, rain, snow, thunder, fog
 
     var emoji: String {
@@ -116,7 +116,7 @@ enum WeatherCondition: String, Codable, CaseIterable {
     }
 }
 
-struct Weather: Codable, Hashable {
+nonisolated struct Weather: Codable, Hashable {
     var condition: WeatherCondition
     var tempHigh: Double?
     var tempLow: Double?
@@ -125,29 +125,35 @@ struct Weather: Codable, Hashable {
 }
 
 /// 하루 기분 (하루 하나)
-struct DayMood: Codable, Hashable {
+nonisolated struct DayMood: Codable, Hashable {
     var emoji: String
     var source: ValueSource
 }
 
 /// 그날의 음악. MVP는 말 속 언급 · 직접 입력, v1.1에 Apple Music 연결
-struct Song: Codable, Hashable {
+nonisolated struct Song: Codable, Hashable {
     var title: String
     var artist: String?
     var source: ValueSource
     /// Apple Music 카탈로그 ID (v1.1)
     var appleMusicID: String?
+    /// 앨범아트 (iTunes 검색)
+    var artworkURL: URL?
+    /// Apple Music에서 듣기 링크
+    var trackURL: URL?
+    /// 앨범아트 검색을 이미 했는지 (못 찾아도 반복 검색하지 않도록)
+    var artworkSearched: Bool?
 
     var displayText: String {
         artist.map { "\(title) · \($0)" } ?? title
     }
 }
 
-enum InputKind: String, Codable {
+nonisolated enum InputKind: String, Codable {
     case voice, text
 }
 
-struct RawInput: Codable, Hashable, Identifiable {
+nonisolated struct RawInput: Codable, Hashable, Identifiable {
     var id = UUID()
     var createdAt: Date
     var kind: InputKind
@@ -155,7 +161,7 @@ struct RawInput: Codable, Hashable, Identifiable {
     var audioDuration: TimeInterval?
 }
 
-enum MoodPalette {
+nonisolated enum MoodPalette {
     static let emojis = ["😊", "😋", "🥰", "😌", "🤩", "😴",
                          "😮‍💨", "🥱", "😐", "😢", "😡", "🤒"]
 }

@@ -106,3 +106,13 @@ struct DayMergeTests {
         #expect(DayContext.summarize(photos) == ["10:00 37.54,127.06 ×3", "11:30 37.54,127.06"])
     }
 }
+
+struct DayPatchGuardTests {
+    @Test func blankResponsesAreDetected() {
+        #expect(DayPatch(summary: "", changes: []).isBlank)
+        #expect(DayPatch(summary: "요약", changes: [BlockChange(action: .add)]).isBlank)
+        #expect(DayPatch(summary: "요약", changes: [BlockChange(action: .update, target: "b6", slot: .dinner)]).isBlank)
+        #expect(!DayPatch(summary: "요약", changes: [BlockChange(action: .update, target: "b6", people: ["수진"])]).isBlank)
+        #expect(!DayPatch(summary: "요약", changes: [BlockChange(action: .remove, target: "b3")]).isBlank)
+    }
+}

@@ -8,16 +8,23 @@
 import Foundation
 import SwiftData
 
-@MainActor
-protocol DayParser {
-    func parse(_ context: DayContext) async throws -> DayPatch
+/// 모델 호출은 메인 스레드 밖에서 한다(네트워크가 멈춰도 화면 · 시간 제한 타이머가 살아 있도록).
+/// 프롬프트 문자열만 받아 DayPatch를 돌려주고, 하루에 적용하는 건 메인에서 DayComposer가 한다.
+nonisolated protocol DayParser: Sendable {
+    @concurrent func parse(prompt: String) async throws -> DayPatch
+}
+
+extension DayParser {
+    func parse(_ context: DayContext) async throws -> DayPatch {
+        try await parse(prompt: context.prompt)
+    }
 }
 
 /// 화면 작업용 가짜 파서. 데모 원문이면 샘플 하루를, 아니면 문장 하나를 블록 하나로 만든다.
-struct MockDayParser: DayParser {
-    func parse(_ context: DayContext) async throws -> DayPatch {
+nonisolated struct MockDayParser: DayParser {
+    @concurrent func parse(prompt: String) async throws -> DayPatch {
         try await Task.sleep(for: .seconds(1.2))
-        let input = context.prompt.components(separatedBy: "[새 입력]\n").last ?? ""
+        let input = prompt.components(separatedBy: "[새 입력]\n").last ?? ""
         if input.contains("성수 카페") {
             return SampleData.demoPatch
         }
@@ -25,7 +32,8 @@ struct MockDayParser: DayParser {
             .split(whereSeparator: { ".!?\n".contains($0) })
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        let slot = PatchSlot.from(Slot.from(minutes: Date.now.minutesOfDay))
+        let minutes = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        let slot = PatchSlot.from(Slot.from(minutes: minutes.hour! * 60 + minutes.minute!))
         return DayPatch(
             summary: sentences.first ?? "",
             changes: sentences.map { BlockChange(action: .add, slot: slot, text: $0) }
@@ -86,8 +94,8 @@ enum DayComposer {
             entry.song = Song(title: patch.songTitle, artist: patch.songArtist.isEmpty ? nil : patch.songArtist, source: .ai)
         }
 
-        if let weather = patch.weather, entry.weather?.source != .user {
-            entry.weather = Weather(condition: weather.condition, source: .ai, locationName: entry.weather?.locationName)
+        if let condition = patch.weather.condition, entry.weather?.source != .user {
+            entry.weather = Weather(condition: condition, source: .ai, locationName: entry.weather?.locationName)
         }
         entry.touch()
     }
@@ -112,7 +120,7 @@ enum DayComposer {
 }
 
 extension PatchSlot {
-    static func from(_ slot: Slot) -> PatchSlot {
+    nonisolated static func from(_ slot: Slot) -> PatchSlot {
         switch slot {
         case .morning: .morning
         case .lunch: .lunch
