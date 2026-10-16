@@ -54,6 +54,9 @@ struct RecordScreen: View {
     @State private var errorMessage: String?
     @State private var recordingTask: Task<Void, Never>?
     @FocusState private var editorFocused: Bool
+    @State private var calendar = CalendarReminders()
+    @State private var addedReminders: Set<String> = []
+    @AppStorage("showCalendarReminders") private var showCalendarReminders = true
 
     private let parser: DayParser = DayParsers.make()
 
@@ -76,6 +79,7 @@ struct RecordScreen: View {
             topBar
             modePicker
             transcriptCard
+            calendarStrip
             detectedChips
             if mode == .voice { recorderBar }
             Button(isAppending ? "더해서 정리하기" : "하루 정리하기", action: organize)
@@ -89,6 +93,7 @@ struct RecordScreen: View {
         .background(Theme.background)
         .overlay { if isParsing { parsingOverlay } }
         .onDisappear { recordingTask?.cancel() }
+        .task { calendar.load(for: date) }
         .alert("정리하지 못했어요", isPresented: .constant(errorMessage != nil)) {
             Button("확인") { errorMessage = nil }
         } message: {
@@ -222,6 +227,79 @@ struct RecordScreen: View {
             }
         }
         return result
+    }
+
+    /// 그날 캘린더 일정 리마인드. 탭하면 기록 내용에 추가된다
+    @ViewBuilder
+    private var calendarStrip: some View {
+        if showCalendarReminders {
+            switch calendar.access {
+            case .notDetermined:
+                Button {
+                    Task {
+                        await calendar.requestAccess()
+                        calendar.load(for: date)
+                    }
+                } label: {
+                    Label("\(date.isToday ? "오늘" : "이날") 캘린더 일정 불러오기", systemImage: "calendar")
+                        .font(LVFont.sans(13, .medium))
+                        .foregroundStyle(Theme.ink2)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
+                        .background(Theme.chip, in: .capsule)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            case .granted where !calendar.reminders.isEmpty:
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(date.isToday ? "오늘" : "이날") 일정 · 탭해서 추가")
+                        .font(LVFont.sans(13))
+                        .foregroundStyle(Theme.muted)
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 6) {
+                            ForEach(calendar.reminders) { reminder in
+                                reminderChip(reminder)
+                            }
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            default:
+                EmptyView()
+            }
+        }
+    }
+
+    private func reminderChip(_ reminder: CalendarReminder) -> some View {
+        let added = addedReminders.contains(reminder.id)
+        return Button {
+            add(reminder)
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: added ? "checkmark" : "plus")
+                    .font(.system(size: 11, weight: .bold))
+                if let time = reminder.timeText {
+                    Text(time).font(LVFont.mono(12, .medium))
+                }
+                Text(reminder.title)
+                    .font(LVFont.sans(13, .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(added ? Theme.muted : Theme.ink)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .background(added ? Theme.chip : Theme.card, in: .capsule)
+            .overlay(Capsule().stroke(added ? .clear : Theme.border))
+        }
+        .buttonStyle(.plain)
+        .disabled(added || isRecording)
+        .accessibilityLabel(added ? "\(reminder.insertText), 추가됨" : "\(reminder.insertText) 기록에 추가")
+    }
+
+    private func add(_ reminder: CalendarReminder) {
+        let current = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        transcript = current.isEmpty ? reminder.insertText : current + "\n" + reminder.insertText
+        addedReminders.insert(reminder.id)
     }
 
     @ViewBuilder

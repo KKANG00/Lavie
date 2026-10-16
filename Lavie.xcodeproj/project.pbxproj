@@ -400,6 +400,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kkang.lavie;
 				INFOPLIST_KEY_CFBundleDisplayName = "라비";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "기록할 때 그날 일정을 떠올릴 수 있게 보여줘요. 탭한 일정만 기록에 들어가요.";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;
@@ -445,6 +446,7 @@
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.kkang.lavie;
 				INFOPLIST_KEY_CFBundleDisplayName = "라비";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "기록할 때 그날 일정을 떠올릴 수 있게 보여줘요. 탭한 일정만 기록에 들어가요.";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = auto;

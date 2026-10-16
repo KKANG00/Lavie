@@ -17,6 +17,7 @@ struct SettingsScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @AppStorage("weatherAutoFill") private var weatherAutoFill = true
+    @AppStorage("showCalendarReminders") private var showCalendarReminders = true
     @State private var confirmReset = false
 
     var body: some View {
@@ -27,6 +28,7 @@ struct SettingsScreen: View {
                     PermissionRow(title: "음성 인식", icon: "waveform", status: speechStatus)
                     PermissionRow(title: "사진", icon: "photo.on.rectangle", status: photoStatus)
                     PermissionRow(title: "위치 (선택)", icon: "location", status: locationStatus)
+                    PermissionRow(title: "캘린더 (선택)", icon: "calendar", status: calendarStatus)
                     Button("설정 앱에서 바꾸기") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
@@ -34,6 +36,12 @@ struct SettingsScreen: View {
                     Text("권한")
                 } footer: {
                     Text("사진 원본은 밖으로 보내지 않아요. 촬영 시각 · 대략적인 위치만 정리에 써요.")
+                }
+
+                Section {
+                    Toggle("기록할 때 캘린더 일정 보여주기", isOn: $showCalendarReminders)
+                } footer: {
+                    Text("그날 일정을 떠올리기용으로 보여줘요. 탭한 일정만 기록에 들어가요.")
                 }
 
                 Section {
@@ -96,6 +104,14 @@ struct SettingsScreen: View {
         case .limited: .limited
         case .denied, .restricted: .denied
         default: .notDetermined
+        }
+    }
+
+    private var calendarStatus: PermissionStatus {
+        switch CalendarReminders.currentAccess() {
+        case .granted: .granted
+        case .denied: .denied
+        case .notDetermined: .notDetermined
         }
     }
 
