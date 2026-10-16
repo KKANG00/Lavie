@@ -15,9 +15,9 @@ nonisolated enum Slot: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .morning: "아침시간"
+        case .morning: "아침"
         case .lunch: "점심식사"
-        case .afternoon: "오후시간"
+        case .afternoon: "오후"
         case .dinner: "저녁식사"
         case .night: "밤"
         }
