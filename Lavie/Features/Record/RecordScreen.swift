@@ -47,12 +47,15 @@ struct RecordScreen: View {
 
     @State private var mode: Mode = .voice
     @State private var transcript = ""
-    @State private var isRecording = false
+    @State private var recorder = SpeechRecorder()
+    /// 녹음을 시작할 때 이미 있던 내용. 받아쓴 말은 이 뒤에 붙는다
+    @State private var recordBase = ""
+    @State private var capturing = false
+    @State private var timerTask: Task<Void, Never>?
     @State private var isEditingTranscript = false
     @State private var elapsed: TimeInterval = 0
     @State private var isParsing = false
     @State private var errorMessage: String?
-    @State private var recordingTask: Task<Void, Never>?
     @FocusState private var editorFocused: Bool
     @State private var calendar = CalendarReminders()
     @State private var addedReminders: Set<String> = []
@@ -67,6 +70,8 @@ struct RecordScreen: View {
     }
 
     private var entry: DayEntry? { entries.first }
+    private var isRecording: Bool { recorder.isRecording }
+    private var isPreparing: Bool { if case .preparing = recorder.phase { true } else { false } }
     private var isAppending: Bool { !(entry?.blocks.isEmpty ?? true) }
 
     /// TODO(2~3단계): 실제 개체는 AI 결과에서 받는다. 지금은 데모 원문에서만 하이라이트.
@@ -92,7 +97,13 @@ struct RecordScreen: View {
         .padding(.bottom, 12)
         .background(Theme.background)
         .overlay { if isParsing { parsingOverlay } }
-        .onDisappear { recordingTask?.cancel() }
+        .onDisappear {
+            timerTask?.cancel()
+            Task { await recorder.stop() }
+        }
+        .onChange(of: recorder.text) { _, text in
+            if capturing { transcript = recordBase + text }
+        }
         .task { calendar.load(for: date) }
         .alert("정리하지 못했어요", isPresented: .constant(errorMessage != nil)) {
             Button("확인") { errorMessage = nil }
@@ -180,6 +191,16 @@ struct RecordScreen: View {
                                 .allowsHitTesting(false)
                         }
                     }
+            } else if case .preparing(let message) = recorder.phase {
+                Spacer()
+                VStack(spacing: 10) {
+                    ProgressView()
+                    Text(message)
+                        .font(LVFont.sans(14))
+                        .foregroundStyle(Theme.muted)
+                }
+                .frame(maxWidth: .infinity)
+                Spacer()
             } else if transcript.isEmpty {
                 Spacer()
                 Text("아래 버튼을 누르고\n오늘 있었던 일을 편하게 말해 보세요")
@@ -325,28 +346,37 @@ struct RecordScreen: View {
     }
 
     private var recorderBar: some View {
-        HStack(spacing: 14) {
-            Button(action: toggleRecording) {
-                Image(systemName: isRecording ? "stop.fill" : "mic.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 56, height: 56)
-                    .background(Theme.record, in: .circle)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 14) {
+                Button(action: toggleRecording) {
+                    Image(systemName: isRecording ? "stop.fill" : "mic.fill")
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 56, height: 56)
+                        .background(Theme.record.opacity(isPreparing ? 0.5 : 1), in: .circle)
+                }
+                .disabled(isPreparing || isParsing)
+                .accessibilityLabel(isRecording ? "녹음 멈추기" : "녹음 시작")
+
+                Waveform(isActive: isRecording, level: recorder.level)
+                    .frame(height: 32)
+
+                Text(elapsedText)
+                    .font(LVFont.mono(14))
+                    .foregroundStyle(isRecording ? Theme.record : Theme.muted)
+                    .monospacedDigit()
             }
-            .accessibilityLabel(isRecording ? "녹음 멈추기" : "녹음 시작")
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Theme.card, in: .rect(cornerRadius: 16))
+            .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
 
-            Waveform(isActive: isRecording)
-                .frame(height: 32)
-
-            Text(elapsedText)
-                .font(LVFont.mono(14))
-                .foregroundStyle(isRecording ? Theme.record : Theme.muted)
-                .monospacedDigit()
+            if case .failed(let message) = recorder.phase {
+                Text(message)
+                    .font(LVFont.sans(12))
+                    .foregroundStyle(Theme.record)
+            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Theme.card, in: .rect(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
     }
 
     private var elapsedText: String {
@@ -372,31 +402,39 @@ struct RecordScreen: View {
         isRecording ? stopRecording() : startRecording()
     }
 
-    /// TODO(2단계): SpeechAnalyzer(ko-KR, on-device) 실시간 받아쓰기로 교체.
-    /// 지금은 데모 원문을 한 글자씩 흘려서 화면 흐름만 확인한다.
+    /// 기기 내 받아쓰기(SpeechRecorder). 이미 쓴 내용 뒤에 이어 붙인다
     private func startRecording() {
         isEditingTranscript = false
-        isRecording = true
-        let base = transcript.isEmpty ? "" : transcript + " "
-        let demo = Array(SampleData.demoTranscript)
-        recordingTask = Task {
+        editorFocused = false
+        let current = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+        recordBase = current.isEmpty ? "" : current + " "
+        Task {
+            capturing = true
+            await recorder.start()
+            guard recorder.isRecording else {
+                capturing = false
+                return
+            }
             let start = Date.now
-            var index = 0
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(60))
-                elapsed = Date.now.timeIntervalSince(start)
-                if index < demo.count {
-                    index = min(index + 2, demo.count)
-                    transcript = base + String(demo[0..<index])
+            let already = elapsed
+            timerTask = Task {
+                while !Task.isCancelled {
+                    elapsed = already + Date.now.timeIntervalSince(start)
+                    try? await Task.sleep(for: .milliseconds(250))
                 }
             }
         }
     }
 
     private func stopRecording() {
-        recordingTask?.cancel()
-        recordingTask = nil
-        isRecording = false
+        guard isRecording else { return }
+        timerTask?.cancel()
+        timerTask = nil
+        Task {
+            await recorder.stop()
+            transcript = recordBase + recorder.text
+            capturing = false
+        }
     }
 
     private func organize() {
@@ -430,16 +468,17 @@ struct RecordScreen: View {
     }
 }
 
-/// 녹음 중 파형 (가짜 애니메이션. 2단계에서 오디오 레벨로 교체)
+/// 녹음 중 파형. 마이크 입력 레벨에 따라 높이가 바뀐다
 private struct Waveform: View {
     let isActive: Bool
+    var level: Float = 0
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.12, paused: !isActive)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             HStack(spacing: 3) {
                 ForEach(0..<16, id: \.self) { i in
-                    let h = isActive ? 8 + abs(sin(t * 3 + Double(i) * 0.7)) * 22 : 6
+                    let h = isActive ? 6 + abs(sin(t * 3 + Double(i) * 0.7)) * (6 + Double(level) * 20) : 6
                     Capsule()
                         .fill(isActive ? Theme.ink : Theme.border)
                         .frame(width: 3, height: h)
