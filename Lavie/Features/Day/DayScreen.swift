@@ -134,6 +134,7 @@ struct DayScreen: View {
             Spread {
                 SpreadPage {
                     header
+                    OrganizingBanner(entry: entry)
                     DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
                     if trip != nil { routeCard(entry) }
                     DayPhotosSection(entry: entry)
@@ -147,6 +148,7 @@ struct DayScreen: View {
         } else {
             SpreadPage {
                 header
+                if let entry { OrganizingBanner(entry: entry) }
                 if let entry, !entry.blocks.isEmpty {
                     DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
                     // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
@@ -154,7 +156,7 @@ struct DayScreen: View {
                     slotSections(entry)
                     DayPhotosSection(entry: entry)
                         .padding(.top, 8)
-                } else {
+                } else if entry?.pendingInput == nil {
                     emptyDay
                 }
             }
@@ -298,6 +300,9 @@ struct DayScreen: View {
                 Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "mic")
             }
             .buttonStyle(PrimaryButtonStyle())
+            // 정리 중에 또 기록하면 두 정리가 같은 날에 겹친다
+            .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
+            .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
 
             if hasContent {
                 Menu {

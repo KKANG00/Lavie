@@ -56,14 +56,11 @@ struct RecordScreen: View {
     @State private var timerTask: Task<Void, Never>?
     @State private var isEditingTranscript = false
     @State private var elapsed: TimeInterval = 0
-    @State private var isParsing = false
-    @State private var errorMessage: String?
     @FocusState private var editorFocused: Bool
     @State private var calendar = CalendarReminders()
     @State private var addedReminders: Set<String> = []
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
 
-    private let parser: DayParser = DayParsers.make()
 
     init(date: Date) {
         self.date = date.startOfDay
@@ -84,7 +81,6 @@ struct RecordScreen: View {
     var body: some View {
         layout
         .background(Theme.background)
-        .overlay { if isParsing { parsingOverlay } }
         .onDisappear {
             timerTask?.cancel()
             Task { await recorder.stop() }
@@ -96,11 +92,6 @@ struct RecordScreen: View {
             calendar.load(for: date)
             // 펼친 화면에서 참고용으로 보여 준다. 권한은 여기서 묻지 않는다(정리할 때 묻는다)
             dayPhotos = PhotoLibrary.dayPhotos(for: date)
-        }
-        .alert("정리하지 못했어요", isPresented: .constant(errorMessage != nil)) {
-            Button("확인") { errorMessage = nil }
-        } message: {
-            Text(errorMessage ?? "")
         }
     }
 
@@ -158,7 +149,7 @@ struct RecordScreen: View {
     private var organizeButton: some View {
         Button(isAppending ? "더해서 정리하기" : "하루 정리하기", action: organize)
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording || isParsing)
+            .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording)
             .opacity(transcript.isEmpty || isRecording ? 0.4 : 1)
     }
 
@@ -429,7 +420,7 @@ struct RecordScreen: View {
                         .frame(width: 56, height: 56)
                         .background(Theme.record.opacity(isPreparing ? 0.5 : 1), in: .circle)
                 }
-                .disabled(isPreparing || isParsing)
+                .disabled(isPreparing)
                 .accessibilityLabel(isRecording ? "녹음 멈추기" : "녹음 시작")
 
                 Waveform(isActive: isRecording, level: recorder.level)
@@ -456,18 +447,6 @@ struct RecordScreen: View {
     private var elapsedText: String {
         let s = Int(elapsed)
         return "\(s / 60):" + String(format: "%02d", s % 60)
-    }
-
-    private var parsingOverlay: some View {
-        ZStack {
-            Theme.background.opacity(0.85).ignoresSafeArea()
-            VStack(spacing: 12) {
-                ProgressView()
-                Text(isAppending ? "기존 기록에 더하는 중…" : "하루를 정리하고 있어요…")
-                    .font(LVFont.sans(15, .medium))
-                    .foregroundStyle(Theme.ink2)
-            }
-        }
     }
 
     // MARK: - Actions
@@ -511,38 +490,22 @@ struct RecordScreen: View {
         }
     }
 
+    /// 원문만 저장하고 바로 닫는다. 정리는 DayOrganizer가 백그라운드에서 한다
     private func organize() {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        isParsing = true
-        Task {
-            do {
-                let day = entry ?? {
-                    let new = DayEntry(date: date)
-                    modelContext.insert(new)
-                    return new
-                }()
-                // 그날 사진: 처음이면 여기서 권한을 묻는다. 시각 · 대략 위치만 정리에 쓰고, 정리 후 블록에 붙인다
-                if PhotoLibrary.access == .notDetermined { _ = await PhotoLibrary.requestAccess() }
-                let dayPhotos = PhotoLibrary.dayPhotos(for: date)
-                let context = DayContext.make(date: date, entry: day, newInput: text, photos: dayPhotos)
-                let patch = try await parser.parse(context)
-                day.inputs.append(RawInput(
-                    createdAt: .now,
-                    kind: mode == .voice ? .voice : .text,
-                    text: text,
-                    audioDuration: mode == .voice ? elapsed : nil
-                ))
-                DayComposer.apply(patch, to: day, context: context, resolver: SamplePlaceResolver())
-                PhotoMatcher.attach(dayPhotos, to: day.blocks)
-                await PhotoLibrary.fillThumbnails(in: day.blocks)
-                isParsing = false
-                dismiss()
-            } catch {
-                isParsing = false
-                errorMessage = error.localizedDescription
-            }
-        }
+        let day = entry ?? {
+            let new = DayEntry(date: date)
+            modelContext.insert(new)
+            return new
+        }()
+        DayOrganizer.shared.organize(
+            day,
+            text: text,
+            kind: mode == .voice ? .voice : .text,
+            audioDuration: mode == .voice ? elapsed : nil
+        )
+        dismiss()
     }
 }
 

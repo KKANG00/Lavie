@@ -24,6 +24,10 @@ final class DayEntry {
     var colorHex: String?
     /// 사용자가 직접 고른 색이면 true (자동 계산이 덮어쓰지 않는다)
     var colorIsUser: Bool?
+    /// 정리 중이거나 정리에 실패한 원문. 성공하면 nil (앱이 꺼져도 다시 시도할 수 있게 저장)
+    var pendingInput: String?
+    /// 마지막 정리 실패 메시지
+    var organizeError: String?
     var inputs: [RawInput]
     @Relationship(deleteRule: .cascade, inverse: \Block.day)
     var blocks: [Block]
