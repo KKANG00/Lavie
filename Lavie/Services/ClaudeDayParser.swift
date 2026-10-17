@@ -26,6 +26,9 @@ nonisolated struct ClaudeDayParser: DayParser {
 
     let auth: AuthMode
     var model: ClaudeModel = Self.sonnet
+    /// 추론 강도. 속도 비교(2026-10-17, 9샘플 × 2회): medium이 기본(high) 대비 평균 4.3→3.4초,
+    /// 정답률 99.4→98.8%로 거의 같아서 medium을 쓴다. nil이면 모델 기본값
+    var effort: ClaudeModel.Effort? = .medium
     var instructions: String = DayContext.instructions
     /// 테스트 · 디버그용: 모델 원본 JSON
     var onRawResponse: (@Sendable (String) -> Void)?
@@ -54,7 +57,7 @@ nonisolated struct ClaudeDayParser: DayParser {
     }
 
     @concurrent private func parseOnce(_ prompt: String) async throws -> DayPatch {
-        let model = ClaudeLanguageModel(name: model, auth: auth)
+        let model = ClaudeLanguageModel(name: model, auth: auth, fixedEffort: effort)
         // 매 호출 새 세션: 이전 대화를 다시 보내지 않는다(토큰 절약)
         let session = LanguageModelSession(model: model, instructions: instructions)
         let response = try await session.respond(

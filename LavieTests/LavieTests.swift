@@ -176,3 +176,19 @@ struct PhotoMatcherTests {
         #expect(walk.photos.isEmpty)
     }
 }
+
+struct CompactFormatTests {
+    @Test func parsesCompactLines() {
+        let change = CompactFormat.change(from: "add||lunch|12:30|meal|김밥천국에서 라볶이|라볶이|회사 근처 김밥천국|민지, 준호")
+        #expect(change?.action == .add)
+        #expect(change?.slot == .lunch)
+        #expect(change?.time == "12:30")
+        #expect(change?.kind == .meal)
+        #expect(change?.place == "회사 근처 김밥천국")
+        #expect(change?.people == ["민지", "준호"])
+        let update = CompactFormat.change(from: "update|b1|dinner||meal||||민지,수진")
+        #expect(update?.target == "b1")
+        #expect(update?.text == "")
+        #expect(CompactFormat.change(from: "잘못된 줄") == nil)
+    }
+}

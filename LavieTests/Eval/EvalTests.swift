@@ -93,12 +93,19 @@ struct EvalTests {
             let rawBox = TextBox(), usageBox = TextBox()
             parser.onRawResponse = { rawBox.value = $0 }
             parser.onUsage = { usageBox.value = $0 }
+            // 속도 실험 설정: medium = 추론 강도 medium, compact = 한 줄 형식
+            parser.effort = job.model.contains("medium") || job.model.contains("Medium") ? .medium : nil
 
             let context = DayContext.make(date: entry.date, entry: entry, newInput: job.sample.input, photos: [])
             let started = Date.now
             let patch: DayPatch
             if job.model == "ondevice" {
                 patch = try await AppleDayParser(instructions: parser.instructions).parse(context)
+            } else if job.model.hasPrefix("compact") {
+                var compact = CompactClaudeParser(auth: .apiKey(Secrets.anthropicAPIKey ?? ""), effort: parser.effort)
+                compact.onRawResponse = { rawBox.value = $0 }
+                compact.onUsage = { usageBox.value = $0 }
+                patch = try await compact.parse(context)
             } else {
                 patch = try await parser.parse(context)
             }
