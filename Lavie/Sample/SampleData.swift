@@ -58,7 +58,7 @@ enum SampleData {
         let day = DayEntry(date: today)
         context.insert(day)
         day.inputs = [RawInput(createdAt: .now, kind: .voice, text: demoTranscript, audioDuration: 42)]
-        day.weather = Weather(condition: .clear, tempHigh: 18, tempLow: 9, source: .api, locationName: "서울")
+        // 오늘 날씨는 비워 둔다 → 실제 WeatherKit 자동 채우기를 볼 수 있게
         let dayContext = DayContext.make(date: today, entry: day, newInput: demoTranscript, photos: [])
         DayComposer.apply(demoPatch, to: day, context: dayContext, resolver: SamplePlaceResolver())
         attachPhotos(to: day, minutes: [

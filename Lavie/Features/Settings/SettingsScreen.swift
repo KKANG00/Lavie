@@ -18,6 +18,7 @@ struct SettingsScreen: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("weatherAutoFill") private var weatherAutoFill = true
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
+    @State private var weatherLegalURL: URL?
     @State private var confirmReset = false
 
     var body: some View {
@@ -46,8 +47,11 @@ struct SettingsScreen: View {
 
                 Section {
                     Toggle("날씨 자동 채우기", isOn: $weatherAutoFill)
+                    if let weatherLegalURL {
+                        Link("\u{F8FF} Weather 데이터 출처", destination: weatherLegalURL)
+                    }
                 } footer: {
-                    Text("말 속에 날씨 언급이 없으면 그날 날짜 · 위치로 날씨를 찾아 채워요.")
+                    Text("말 속에 날씨 언급이 없으면 그날 장소 · 사진 위치(없으면 현재 위치)로 날씨를 찾아 채워요.")
                 }
 
                 Section("데이터") {
@@ -71,6 +75,7 @@ struct SettingsScreen: View {
                     LabeledContent("버전", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")
                 }
             }
+            .task { weatherLegalURL = await WeatherFill.legalURL() }
             .navigationTitle("설정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

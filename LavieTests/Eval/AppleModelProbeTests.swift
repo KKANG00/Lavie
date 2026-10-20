@@ -114,3 +114,23 @@ struct LegacySpeechProbeTests {
         #expect(text.contains("헬스장") || text.contains("냉면"))
     }
 }
+
+import CoreLocation
+
+/// WeatherKit 동작 확인 (시뮬레이터에서도 새 팀 · 앱 ID 설정이 맞으면 응답한다)
+@MainActor
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["LAVIE_PROBE"] == "1"))
+struct WeatherProbeTests {
+    @Test func fetchSeoulWeather() async throws {
+        let seoul = CLLocation(latitude: 37.5446, longitude: 127.0592)
+        for date in [Date.now.startOfDay.adding(days: -7), Date.now.startOfDay] {
+            do {
+                let weather = try await WeatherFill.fetch(date: date, location: seoul)
+                probeLog("── 날씨", date.koString("M/d"), weather.condition.label, weather.tempHigh ?? -99, weather.tempLow ?? -99, weather.locationName ?? "-")
+            } catch {
+                probeLog("── 날씨 실패", date.koString("M/d"), String(describing: error))
+                throw error
+            }
+        }
+    }
+}

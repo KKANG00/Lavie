@@ -11,6 +11,7 @@ struct DaySummaryCard: View {
     @Bindable var entry: DayEntry
     var onPickMood: () -> Void
     var onEditSong: () -> Void
+    @State private var weatherLegalURL: URL?
 
     /// 하루 요약 → 기분 · 날씨 → 오늘의 음악을 한 장의 카드로 묶는다 (디자인 "오늘 섹션 A")
     var body: some View {
@@ -72,6 +73,11 @@ struct DaySummaryCard: View {
             ForEach(WeatherCondition.allCases, id: \.self) { condition in
                 Button("\(condition.emoji) \(condition.label)") { setWeather(condition) }
             }
+            if entry.weather?.source == .api, let url = weatherLegalURL {
+                Section("자동 날씨 출처") {
+                    Link("\u{F8FF} Weather · 데이터 출처", destination: url)
+                }
+            }
         } label: {
             SummaryCell(
                 emoji: entry.weather?.condition.emoji ?? "🌤️",
@@ -96,9 +102,8 @@ struct DaySummaryCard: View {
     private var weatherCaption: String {
         guard let weather = entry.weather else { return "날씨" }
         let location = weather.locationName.map { " · \($0)" } ?? ""
-        switch weather.source {
-        case .api, .ai, .user: return "날씨" + location
-        }
+        // 자동으로 채운 날씨는 Apple 날씨 표시 (WeatherKit 이용 조건)
+        return weather.source == .api ? "\u{F8FF} Weather" + location : "날씨" + location
     }
 
     private func setWeather(_ condition: WeatherCondition) {
@@ -146,6 +151,10 @@ struct DaySummaryCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel(entry.song.map { "오늘의 음악 \($0.displayText), 바꾸기" } ?? "오늘의 음악 추가")
         .task(id: "\(entry.song?.title ?? "")|\(entry.colorHex ?? "")") { await DayColor.fillIfNeeded(entry) }
+        .task(id: entry.date) {
+            await WeatherFill.fillIfNeeded(entry)
+            weatherLegalURL = await WeatherFill.legalURL()
+        }
     }
 
     private var albumArt: some View {
