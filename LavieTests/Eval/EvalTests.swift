@@ -100,7 +100,11 @@ struct EvalTests {
             let started = Date.now
             let patch: DayPatch
             if job.model == "ondevice" {
-                patch = try await AppleDayParser(instructions: parser.instructions).parse(context)
+                patch = try await withTimeout(.seconds(60)) {
+                    try await AppleDayParser(instructions: DayContext.instructions).parse(prompt: context.prompt)
+                }
+            } else if job.model == "ondeviceCompact" {
+                patch = try await AppleCompactParser().parse(context)
             } else if job.model.hasPrefix("compact") {
                 var compact = CompactClaudeParser(auth: .apiKey(Secrets.anthropicAPIKey ?? ""), effort: parser.effort)
                 compact.onRawResponse = { rawBox.value = $0 }

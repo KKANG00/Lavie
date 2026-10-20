@@ -133,3 +133,14 @@ nonisolated struct CompactClaudeParser: DayParser {
         return patch
     }
 }
+
+/// 온디바이스 모델(SystemLanguageModel)로 짧은 형식을 받는 비교용 파서
+nonisolated struct AppleCompactParser: DayParser {
+    @concurrent func parse(prompt: String) async throws -> DayPatch {
+        try await withTimeout(.seconds(60)) {
+            let session = LanguageModelSession(model: SystemLanguageModel.default, instructions: CompactFormat.instructions)
+            let response = try await session.respond(to: prompt, generating: CompactDayPatch.self)
+            return CompactFormat.patch(from: response.content)
+        }
+    }
+}
