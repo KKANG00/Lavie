@@ -17,6 +17,10 @@ struct DaySummaryCard: View {
     var body: some View {
         VStack(spacing: 0) {
             summary
+            if entry.special == nil, entry.specialSuggestion == nil {
+                Divider().overlay(Theme.border.opacity(0.6))
+                SpecialPromptRow(entry: entry)
+            }
             Divider().overlay(Theme.border.opacity(0.6)).padding(.horizontal, 18)
             HStack(spacing: 0) {
                 moodCell
@@ -157,11 +161,21 @@ struct DaySummaryCard: View {
         }
     }
 
+    /// LP 판: 앨범 재킷 뒤로 레코드가 반쯤 빠져나온 모습. 레코드 가운데 라벨도 앨범아트
     private var albumArt: some View {
         let side: CGFloat = 120
-        let placeholder = RoundedRectangle(cornerRadius: 12)
-            .fill(Theme.card.opacity(0.6))
-            .frame(width: side, height: side)
+        return ZStack(alignment: .leading) {
+            VinylRecord(artworkURL: entry.song?.artworkURL, diameter: side - 6)
+                .offset(x: side * 0.42)
+            sleeve(side: side)
+        }
+        .frame(width: side * 1.42, height: side, alignment: .leading)
+        .accessibilityHidden(true)
+    }
+
+    private func sleeve(side: CGFloat) -> some View {
+        let placeholder = RoundedRectangle(cornerRadius: 4)
+            .fill(Theme.card.opacity(0.85))
             .overlay(
                 Image(systemName: entry.song == nil ? "plus" : "music.note")
                     .font(.system(size: 28, weight: .semibold))
@@ -174,14 +188,55 @@ struct DaySummaryCard: View {
                 } placeholder: {
                     placeholder
                 }
-                .frame(width: side, height: side)
-                .clipShape(.rect(cornerRadius: 12))
-                .shadow(color: Theme.ink.opacity(0.25), radius: 11, y: 10)
             } else {
                 placeholder
             }
         }
-        .accessibilityHidden(true)
+        .frame(width: side, height: side)
+        .clipShape(.rect(cornerRadius: 4))
+        .shadow(color: Theme.ink.opacity(0.25), radius: 10, x: 4, y: 8)
+    }
+}
+
+/// 검은 LP 판: 홈 결 + 가운데 앨범아트 라벨 + 구멍
+private struct VinylRecord: View {
+    let artworkURL: URL?
+    let diameter: CGFloat
+
+    var body: some View {
+        let label = diameter * 0.36
+        ZStack {
+            Circle().fill(Color(white: 0.09))
+            ForEach(0..<5) { i in
+                Circle()
+                    .stroke(Color.white.opacity(0.07), lineWidth: 0.6)
+                    .padding(diameter * (0.06 + CGFloat(i) * 0.055))
+            }
+            // 빛 반사
+            Circle()
+                .fill(AngularGradient(
+                    colors: [.clear, .white.opacity(0.12), .clear, .clear, .white.opacity(0.08), .clear],
+                    center: .center
+                ))
+            Group {
+                if let artworkURL {
+                    AsyncImage(url: artworkURL) { image in
+                        image.resizable().scaledToFill()
+                    } placeholder: {
+                        Theme.musicFg.opacity(0.5)
+                    }
+                } else {
+                    Theme.card.opacity(0.7)
+                }
+            }
+            .frame(width: label, height: label)
+            .clipShape(.circle)
+            Circle()
+                .fill(Color(white: 0.09))
+                .frame(width: diameter * 0.04, height: diameter * 0.04)
+        }
+        .frame(width: diameter, height: diameter)
+        .shadow(color: Theme.ink.opacity(0.2), radius: 6, y: 4)
     }
 }
 

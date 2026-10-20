@@ -3,7 +3,7 @@
 //  Lavie
 //
 //  모아보기: [달력 | 지도] + 필터(전체 · 특별한 날 · 여행).
-//  달력은 그날의 색으로 칸을 채우고, 지도는 좌표가 있는 날을 그날의 색 핀으로 보여준다.
+//  달력은 그날의 색으로 칸을 채우고 아래에 이번 달 하루 목록을 붙인다. 지도는 좌표가 있는 날을 그날의 색 핀으로 보여준다.
 //  펼친 화면(Duo)에서는 왼쪽에 달력 · 지도, 오른쪽에 고른 날의 하루 보기를 띄운다(탭 이동 없음).
 //
 
@@ -18,7 +18,7 @@ enum CollectMode: String, CaseIterable {
 
 enum CollectFilter: String, CaseIterable {
     case all = "전체"
-    case special = "☆ 특별한 날"
+    case special = "특별한 날"
     case trip = "여행"
 }
 
@@ -165,7 +165,7 @@ private struct CollectCalendar: View {
     var selected: Date?
     let onSelect: (Date) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 5), count: 7)
 
     private var entriesByDate: [Date: DayEntry] {
         Dictionary(entries.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
@@ -189,7 +189,7 @@ private struct CollectCalendar: View {
                                 .foregroundStyle(index == 0 ? Theme.record : Theme.muted)
                         }
                     }
-                    LazyVGrid(columns: columns, spacing: 4) {
+                    LazyVGrid(columns: columns, spacing: 5) {
                         ForEach(Array(month.calendarGridDays.enumerated()), id: \.offset) { _, day in
                             if let day {
                                 let entry = entriesByDate[day]
@@ -204,46 +204,27 @@ private struct CollectCalendar: View {
                                 }
                                 .buttonStyle(.plain)
                             } else {
-                                Color.clear.frame(height: 62)
+                                Color.clear.frame(height: 54)
                             }
                         }
                     }
                 }
-                if !monthEntries.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "이번 달의 색")
-                        HStack(spacing: 0) {
-                            ForEach(monthEntries) { entry in
-                                DayColor.color(for: entry)
-                            }
-                        }
-                        .frame(height: 18)
-                        .clipShape(.capsule)
-                        .accessibilityHidden(true)
-                    }
-                }
-                let specials = monthEntries.filter(\.isSpecial)
-                if !specials.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        SectionHeader(title: "이번 달 특별한 날", trailing: "\(specials.count)")
-                        ForEach(specials) { entry in
+                let listed = Array(monthEntries.filter(matches).reversed())
+                if !listed.isEmpty {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SectionHeader(title: "이번 달 기록", trailing: "\(listed.count)일")
+                            .padding(.bottom, 4)
+                        ForEach(Array(listed.enumerated()), id: \.element.id) { index, entry in
                             Button { onSelect(entry.date) } label: {
-                                HStack(spacing: 10) {
-                                    Circle().fill(DayColor.color(for: entry)).frame(width: 10, height: 10)
-                                    Text(entry.special!.kind.emoji)
-                                    Text(entry.special!.title ?? entry.special!.kind.label)
-                                        .font(LVFont.sans(15, .medium))
-                                        .foregroundStyle(Theme.ink)
-                                    Spacer()
-                                    Text(entry.date.koString("M.d"))
-                                        .font(LVFont.mono(12))
-                                        .foregroundStyle(Theme.muted)
-                                }
-                                .card(padding: 14)
+                                DayListRow(entry: entry, isSelected: selected == entry.date)
                             }
                             .buttonStyle(.plain)
+                            if index < listed.count - 1 {
+                                Divider().overlay(Theme.chip)
+                            }
                         }
                     }
+                    .padding(.horizontal, 4)
                 }
             }
             .padding(.horizontal, 12)
@@ -290,7 +271,7 @@ private struct CollectCalendar: View {
     }
 }
 
-/// 그날의 색으로 채운 달력 칸: 날짜 · 기분 · 별 · 여행 띠
+/// 그날의 색으로 채운 달력 칸: 날짜 · 특별한 날 이모지 · 여행 띠
 private struct ColorDayCell: View {
     let date: Date
     let entry: DayEntry?
@@ -299,36 +280,34 @@ private struct ColorDayCell: View {
     var isSelected = false
 
     var body: some View {
-        VStack(spacing: 2) {
+        VStack(alignment: .leading, spacing: 0) {
             Text(date.koString("d"))
-                .font(LVFont.mono(11, date.isToday ? .medium : .regular))
-                .foregroundStyle(entry == nil ? Theme.muted : Theme.ink)
-            Text(entry?.mood?.emoji ?? " ")
-                .font(.system(size: 17))
-                .frame(height: 22)
+                .font(LVFont.mono(12, .medium))
+                .foregroundStyle(date.isToday ? Theme.accent : (entry == nil ? Theme.muted : Theme.ink))
+                .padding(.leading, 7)
+                .padding(.top, 6)
             Spacer(minLength: 0)
             tripBand
         }
-        .padding(.top, 5)
-        .frame(maxWidth: .infinity, minHeight: 62, maxHeight: 62)
-        .background(entry.map { DayColor.color(for: $0) } ?? Theme.card, in: .rect(cornerRadius: 10))
+        .frame(maxWidth: .infinity, minHeight: 54, maxHeight: 54)
+        .background(entry.map { DayColor.color(for: $0) } ?? Theme.card, in: .rect(cornerRadius: 12))
         .overlay {
-            RoundedRectangle(cornerRadius: 10)
-                .stroke(date.isToday ? Theme.ink : (entry == nil ? Theme.border.opacity(0.6) : .clear),
-                        lineWidth: date.isToday ? 2 : 1)
-        }
-        .overlay(alignment: .topTrailing) {
-            if entry?.isSpecial == true {
-                Image(systemName: "star.fill")
-                    .font(.system(size: 9))
-                    .foregroundStyle(Theme.record)
-                    .padding(4)
+            if !date.isToday, entry == nil {
+                RoundedRectangle(cornerRadius: 12).stroke(Theme.border)
             }
         }
-        .clipShape(.rect(cornerRadius: 10))
+        .clipShape(.rect(cornerRadius: 12))
         .overlay {
             if isSelected {
-                RoundedRectangle(cornerRadius: 10).stroke(Theme.accent, lineWidth: 2.5)
+                RoundedRectangle(cornerRadius: 12).stroke(Theme.ink, lineWidth: 2.5)
+            } else if date.isToday {
+                RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: 2)
+            }
+        }
+        .overlay(alignment: .topTrailing) {
+            if let special = entry?.special {
+                SpecialEmojiMark(kind: special.kind)
+                    .offset(x: 3, y: -3)
             }
         }
         .opacity(dimmed && entry != nil ? 0.3 : 1)
@@ -354,6 +333,68 @@ private struct ColorDayCell: View {
         if let special = entry?.special { parts.append("특별한 날 \(special.displayText)") }
         if let trip { parts.append("\(trip.title) 여행") }
         return parts.joined(separator: ", ")
+    }
+}
+
+/// 달력 아래 하루 목록 한 줄: 그날의 색 원(날짜 · 요일) + 요약 + 장소 + 기분
+private struct DayListRow: View {
+    let entry: DayEntry
+    var isSelected = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(spacing: 2) {
+                Text(entry.date.koString("d"))
+                    .font(LVFont.mono(14, .medium))
+                Text(entry.date.koString("E"))
+                    .font(LVFont.sans(9))
+                    .foregroundStyle(Theme.ink2)
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(width: 42, height: 42)
+            .background(DayColor.color(for: entry), in: .circle)
+            .overlay(alignment: .topTrailing) {
+                if let special = entry.special {
+                    SpecialEmojiMark(kind: special.kind, size: 18)
+                        .offset(x: 4, y: -4)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(LVFont.sans(14, .semibold))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                if !detail.isEmpty {
+                    Text(detail)
+                        .font(LVFont.sans(12))
+                        .foregroundStyle(Theme.muted)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 4)
+            if let mood = entry.mood?.emoji {
+                Text(mood).font(.system(size: 20))
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, isSelected ? 8 : 0)
+        .background(isSelected ? Theme.chip : .clear, in: .rect(cornerRadius: 12))
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var title: String {
+        if let special = entry.special, let specialTitle = special.title { return specialTitle }
+        return entry.summary ?? entry.orderedBlocks.first?.text ?? "기록"
+    }
+
+    /// 장소 이름들 · 사진 수
+    private var detail: String {
+        var names: [String] = []
+        for place in entry.places where !names.contains(place.name) { names.append(place.name) }
+        var parts = Array(names.prefix(3))
+        if !entry.photos.isEmpty { parts.append("사진 \(entry.photos.count)") }
+        return parts.joined(separator: " · ")
     }
 }
 
@@ -390,11 +431,9 @@ private struct CollectMap: View {
                                 .background(DayColor.color(for: pin.entry), in: .circle)
                                 .overlay(Circle().stroke(isSelected ? Theme.ink : .white, lineWidth: isSelected ? 3 : 2))
                                 .overlay(alignment: .topTrailing) {
-                                    if pin.entry.isSpecial {
-                                        Image(systemName: "star.fill")
-                                            .font(.system(size: 10))
-                                            .foregroundStyle(Theme.record)
-                                            .offset(x: 2, y: -2)
+                                    if let special = pin.entry.special {
+                                        SpecialEmojiMark(kind: special.kind, size: 18)
+                                            .offset(x: 4, y: -4)
                                     }
                                 }
                                 .shadow(color: .black.opacity(0.18), radius: 3, y: 2)

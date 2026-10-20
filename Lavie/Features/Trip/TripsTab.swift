@@ -2,7 +2,7 @@
 //  TripsTab.swift
 //  Lavie
 //
-//  여행 목록: 진행 중 · 예정 · 지난 여행
+//  여행 목록: 연도별 타임라인. 세로선 위에 여행을 놓고, 카드마다 날마다 그날의 색 칸을 붙인다
 //
 
 import SwiftData
@@ -13,19 +13,22 @@ struct TripsTab: View {
     @State private var showNewTrip = false
     @State private var path: [Trip] = []
 
-    private var grouped: [(Trip.Phase, [Trip])] {
-        let groups = Dictionary(grouping: trips) { $0.phase() }
-        return groups.keys.sorted().map { phase in
-            // 예정은 가까운 순, 나머지는 최근 순
-            let list = groups[phase]!
-            return (phase, phase == .upcoming ? list.sorted { $0.startDate < $1.startDate } : list)
-        }
+    /// 연도별 (최근 연도 먼저, 연도 안에서는 늦게 시작한 여행 먼저)
+    private var byYear: [(year: Int, trips: [Trip])] {
+        let groups = Dictionary(grouping: trips) { Calendar.current.component(.year, from: $0.startDate) }
+        return groups.keys.sorted(by: >).map { ($0, groups[$0]!) }
+    }
+
+    /// "여행 7번 · 다녀온 날 23일" (예정 여행은 세지 않는다)
+    private var statsText: String {
+        let done = trips.filter { $0.phase() != .upcoming }
+        return "여행 \(done.count)번 · 다녀온 날 \(done.reduce(0) { $0 + $1.dayCount })일"
     }
 
     var body: some View {
         NavigationStack(path: $path) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
                     if trips.isEmpty {
                         EmptyStateCard(
                             icon: "suitcase",
@@ -35,13 +38,36 @@ struct TripsTab: View {
                         Button("여행 만들기") { showNewTrip = true }
                             .buttonStyle(PrimaryButtonStyle())
                     }
-                    ForEach(grouped, id: \.0) { phase, list in
-                        VStack(alignment: .leading, spacing: 10) {
-                            SectionHeader(title: phase.title)
-                            ForEach(list) { trip in
-                                NavigationLink(value: trip) { TripCard(trip: trip) }
-                                    .buttonStyle(.plain)
+                    if !trips.isEmpty {
+                        Text(statsText)
+                            .font(LVFont.sans(13))
+                            .foregroundStyle(Theme.muted)
+                        VStack(alignment: .leading, spacing: 20) {
+                            ForEach(byYear, id: \.year) { group in
+                                VStack(alignment: .leading, spacing: 14) {
+                                    HStack(spacing: 12) {
+                                        Circle()
+                                            .fill(Theme.ink)
+                                            .frame(width: 10, height: 10)
+                                            .padding(4)
+                                            .background(Theme.background, in: .circle)
+                                            .frame(width: TimelineRail.width)
+                                        Text(String(group.year))
+                                            .font(LVFont.mono(20, .medium))
+                                            .foregroundStyle(Theme.ink)
+                                    }
+                                    ForEach(group.trips) { trip in
+                                        NavigationLink(value: trip) { TripCard(trip: trip) }
+                                            .buttonStyle(.plain)
+                                    }
+                                }
                             }
+                        }
+                        .background(alignment: .leading) {
+                            Theme.border
+                                .frame(width: 2)
+                                .padding(.leading, TimelineRail.width / 2 - 1)
+                                .padding(.top, 12)
                         }
                     }
                 }
@@ -71,7 +97,12 @@ struct TripsTab: View {
     }
 }
 
-/// 여행 목록 카드: 대표 사진 · 제목 · 기간 · 기록한 날 수
+private enum TimelineRail {
+    /// 왼쪽 세로선 칸 너비
+    static let width: CGFloat = 32
+}
+
+/// 타임라인 여행 카드: 왼쪽 점 + 제목 · 기간 · 날마다 그날의 색 칸. 예정 여행은 빈 점 · 점선 카드 · D-day
 struct TripCard: View {
     let trip: Trip
     @Query private var entries: [DayEntry]
@@ -82,57 +113,88 @@ struct TripCard: View {
         _entries = Query(filter: #Predicate<DayEntry> { $0.date >= start && $0.date <= end })
     }
 
-    private var recordedDays: Int { entries.filter { !$0.blocks.isEmpty }.count }
-    private var coverPhoto: PhotoRef? { entries.sorted { $0.date < $1.date }.lazy.flatMap(\.photos).first }
+    private var isUpcoming: Bool { trip.phase() == .upcoming }
 
-    var body: some View {
-        HStack(spacing: 14) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12).fill(Theme.tripColor(trip).opacity(0.12))
-                if let coverPhoto {
-                    PhotoThumb(photo: coverPhoto, size: 72, tint: Theme.tripColor(trip).opacity(0.12))
-                } else {
-                    Text(trip.displayEmoji).font(.system(size: 32))
-                }
-            }
-            .frame(width: 72, height: 72)
-
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    if coverPhoto != nil { Text(trip.displayEmoji) }
-                    Text(trip.title)
-                        .font(LVFont.sans(17, .semibold))
-                        .foregroundStyle(Theme.ink)
-                }
-                HStack(spacing: 4) {
-                    Text(trip.rangeText).font(LVFont.mono(12))
-                    Text("· \(trip.durationText)").font(LVFont.sans(12))
-                }
-                .foregroundStyle(Theme.muted)
-                if trip.phase() != .upcoming {
-                    Text("기록 \(recordedDays)/\(trip.dayCount)일")
-                        .font(LVFont.sans(12, .medium))
-                        .foregroundStyle(Theme.tripColor(trip))
-                } else {
-                    Text(dDayText)
-                        .font(LVFont.sans(12, .medium))
-                        .foregroundStyle(Theme.tripColor(trip))
-                }
-            }
-            Spacer()
-            Image(systemName: "chevron.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.muted)
-        }
-        .card(padding: 12)
-        .overlay(alignment: .leading) {
-            Capsule().fill(Theme.tripColor(trip)).frame(width: 4, height: 32).offset(x: -2)
-        }
+    private var entriesByDate: [Date: DayEntry] {
+        Dictionary(entries.filter { !$0.blocks.isEmpty }.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
-    private var dDayText: String {
-        let days = Calendar.current.dateComponents([.day], from: Date.now.startOfDay, to: trip.startDate).day ?? 0
-        return "D-\(days)"
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            Group {
+                if isUpcoming {
+                    Circle()
+                        .strokeBorder(Theme.tripColor(trip), lineWidth: 2)
+                        .background(Theme.background, in: .circle)
+                } else {
+                    Circle().fill(Theme.tripColor(trip))
+                }
+            }
+            .frame(width: 12, height: 12)
+            .frame(width: TimelineRail.width)
+            .padding(.top, 16)
+
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    Text(trip.displayEmoji).font(.system(size: 20))
+                    Text(trip.title)
+                        .font(LVFont.sans(16, .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let tag {
+                        Text(tag)
+                            .font(LVFont.mono(13, .medium))
+                            .foregroundStyle(Theme.tripColor(trip))
+                    }
+                }
+                Text("\(trip.rangeText) · \(trip.durationText)")
+                    .font(LVFont.mono(12))
+                    .foregroundStyle(Theme.muted)
+                dayStrip
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: .rect(cornerRadius: 16))
+            .overlay {
+                RoundedRectangle(cornerRadius: 16)
+                    .strokeBorder(isUpcoming ? Theme.muted.opacity(0.5) : Theme.border,
+                                  style: StrokeStyle(lineWidth: 1, dash: isUpcoming ? [4, 3] : []))
+            }
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// 날마다 한 칸: 기록한 날은 그날의 색, 아닌 날은 점선 빈칸
+    private var dayStrip: some View {
+        let byDate = entriesByDate
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 22, maximum: 22), spacing: 3)], alignment: .leading, spacing: 3) {
+            ForEach(trip.days, id: \.self) { day in
+                if let entry = byDate[day] {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(DayColor.color(for: entry))
+                        .frame(width: 22, height: 22)
+                } else {
+                    RoundedRectangle(cornerRadius: 6)
+                        .strokeBorder(Theme.muted.opacity(0.4), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))
+                        .frame(width: 22, height: 22)
+                }
+            }
+        }
+        .accessibilityLabel("기록 \(byDate.count)/\(trip.dayCount)일")
+    }
+
+    /// 예정: D-day, 진행 중: "여행 중"
+    private var tag: String? {
+        switch trip.phase() {
+        case .upcoming:
+            let days = Calendar.current.dateComponents([.day], from: Date.now.startOfDay, to: trip.startDate).day ?? 0
+            return "D-\(days)"
+        case .ongoing: return "여행 중"
+        case .past: return nil
+        }
     }
 }
 

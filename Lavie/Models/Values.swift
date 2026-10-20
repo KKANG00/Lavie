@@ -176,6 +176,23 @@ nonisolated enum SpecialKind: String, Codable, CaseIterable {
         case .other: "✨"
         }
     }
+
+    /// 이모지 줄처럼 좁은 곳에 쓰는 짧은 이름
+    var shortLabel: String {
+        self == .first ? "처음" : label
+    }
+
+    /// AI 제안 카드 질문: "공연이었나요?"
+    var question: String {
+        switch self {
+        case .concert: "공연이었나요?"
+        case .exhibition: "전시였나요?"
+        case .sports: "경기였나요?"
+        case .anniversary: "기념일이었나요?"
+        case .first: "처음 해본 일이었나요?"
+        case .other: "특별한 날이었나요?"
+        }
+    }
 }
 
 /// 사용자가 별을 찍은 날. 제목은 선택("데이식스 콘서트")

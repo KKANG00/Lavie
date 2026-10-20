@@ -110,7 +110,8 @@ struct DayScreen: View {
         .sheet(isPresented: $showSpecialSheet) {
             if let entry {
                 SpecialDaySheet(entry: entry)
-                    .presentationDetents([.medium, .large])
+                    .presentationDetents([.height(460), .large])
+                    .presentationDragIndicator(.visible)
             }
         }
         .sheet(isPresented: $showColorSheet) {
@@ -184,13 +185,13 @@ struct DayScreen: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .center) {
                 Text(date.koString("M월 d일 EEEE"))
                     .font(LVFont.sans(26, .bold))
                     .foregroundStyle(Theme.ink)
                 Spacer()
                 if let entry, !entry.blocks.isEmpty {
-                    DayHeaderActions(entry: entry, onEditSpecial: tap { showSpecialSheet = true }, onEditColor: tap { showColorSheet = true })
+                    DayHeaderActions(entry: entry, onEditColor: tap { showColorSheet = true })
                 }
                 if !date.isToday, onShiftDay != nil {
                     Button("오늘") { router.selectedDate = Date.now.startOfDay }
@@ -201,11 +202,6 @@ struct DayScreen: View {
                         .background(Theme.chip, in: .capsule)
                 }
             }
-            if let entry, !entry.places.isEmpty {
-                Text(routeSubtitle(entry))
-                    .font(LVFont.sans(14))
-                    .foregroundStyle(Theme.muted)
-            }
             if trip != nil || entry?.special != nil {
                 HStack(spacing: 6) {
                     if let trip { tripBadge(trip) }
@@ -215,7 +211,7 @@ struct DayScreen: View {
                 }
             }
             if let entry, entry.special == nil, let suggestion = entry.specialSuggestion {
-                SpecialSuggestionBanner(entry: entry, suggestion: suggestion)
+                SpecialSuggestionBanner(entry: entry, suggestion: suggestion, onOtherKind: tap { showSpecialSheet = true })
                     .padding(.top, 6)
             }
         }
@@ -364,18 +360,6 @@ struct DayScreen: View {
     /// 넘기는 중이 아닐 때만 실행되는 탭 동작
     private func tap(_ action: @escaping () -> Void) -> () -> Void {
         { if !isSwiping { action() } }
-    }
-
-    private func routeSubtitle(_ entry: DayEntry) -> String {
-        let places = entry.places
-        var parts: [String] = []
-        // 출발지 → 가장 늦게 들른 다른 곳 (집 → … → 집이면 마지막 외출지)
-        if let first = places.first?.name, let last = places.last(where: { $0.name != first })?.name {
-            parts.append("\(first) → \(last)")
-        }
-        parts.append("장소 \(Set(places.map(\.name)).count)곳")
-        if !entry.photos.isEmpty { parts.append("사진 \(entry.photos.count)장") }
-        return parts.joined(separator: " · ")
     }
 
     private func toggle(_ slot: Slot) {
