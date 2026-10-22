@@ -26,6 +26,6 @@ enum Secrets {
 
     /// Anthropic 콘솔(App integrations)에 팀 ID · 번들 ID를 등록하면 받는 App Attest 클라이언트 ID.
     /// 공개 값이라 앱에 넣어도 된다.
-    /// TODO: 콘솔 등록 후 "clid_..." 입력
-    static let anthropicClientID: String? = nil
+    /// 2026-10-22 등록: 팀 QN943833XG · 번들 com.kkang.lavie.app (콘솔 통합 이름 "Lavie")
+    static let anthropicClientID: String? = "clid_01X2J42yxiFk77oCp84RsyWS"
 }
