@@ -2,7 +2,7 @@
 //  SettingsScreen.swift
 //  Lavie
 //
-//  권한 상태 · 날씨 자동 채우기 · 데이터 · 개발용
+//  하루 정리 동의 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · 데이터 · 개발용
 //
 
 import AVFoundation
@@ -20,10 +20,26 @@ struct SettingsScreen: View {
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
     @State private var weatherLegalURL: URL?
     @State private var confirmReset = false
+    @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
+    @State private var lock = AppLock.shared
+    @State private var lockOn = AppLock.shared.isEnabled
+    @State private var lockError: String?
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Toggle("하루 정리", isOn: Binding(get: { consent == .accepted }, set: setOrganize))
+                } footer: {
+                    Text("켜면 기록할 때 " + OrganizeDisclosure.sentence + " 끄면 아무것도 보내지 않고 글을 그대로 저장해요.")
+                }
+
+                Section {
+                    Toggle("\(lock.methodName)로 잠그기", isOn: Binding(get: { lockOn }, set: setLock))
+                } footer: {
+                    Text("앱을 떠나면 바로 잠기고, 앱 전환 화면에서도 내용을 가려요. \(lock.methodName == "기기 암호" ? "" : "\(lock.methodName)가 안 되면 ")기기 암호로 열 수 있어요.")
+                }
+
                 Section {
                     PermissionRow(title: "마이크", icon: "mic", status: microphoneStatus)
                     PermissionRow(title: "음성 인식", icon: "waveform", status: speechStatus)
@@ -83,8 +99,30 @@ struct SettingsScreen: View {
                     Button("완료") { dismiss() }
                 }
             }
+            .alert("잠금을 켜지 못했어요", isPresented: .constant(lockError != nil), presenting: lockError) { _ in
+                Button("확인") { lockError = nil }
+            } message: { Text($0) }
             .confirmationDialog("하루 기록과 여행을 모두 지울까요?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("모두 지우기", role: .destructive) { SampleData.deleteAll(in: modelContext) }
+            }
+        }
+    }
+
+    /// 켜면 정리하지 않고 쌓아 둔 글을 바로 정리한다
+    private func setOrganize(_ on: Bool) {
+        consent = on ? .accepted : .declined
+        UserDefaults.standard.set(true, forKey: OrganizeConsent.promptAnsweredKey)
+        if on { DayOrganizer.shared.organizePending(in: modelContext) }
+    }
+
+    private func setLock(_ on: Bool) {
+        lockOn = on
+        Task {
+            if let message = await lock.setEnabled(on) {
+                lockOn = false
+                lockError = message
+            } else {
+                lockOn = lock.isEnabled
             }
         }
     }

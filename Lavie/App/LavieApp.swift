@@ -33,7 +33,7 @@ struct LavieApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            AppShell()
                 .environment(router)
                 .preferredColorScheme(.light)
         }

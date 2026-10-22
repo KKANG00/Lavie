@@ -167,7 +167,8 @@ struct RecordScreen: View {
     }
 
     private var organizeButton: some View {
-        Button(isAppending ? "더해서 정리하기" : "하루 정리하기", action: organize)
+        // 하루 정리에 동의하지 않았으면 보내지 않고 저장만 한다
+        Button(OrganizeConsent.isAccepted ? (isAppending ? "더해서 정리하기" : "하루 정리하기") : "저장하기", action: organize)
             .buttonStyle(PrimaryButtonStyle())
             .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording)
             .opacity(transcript.isEmpty || isRecording ? 0.4 : 1)

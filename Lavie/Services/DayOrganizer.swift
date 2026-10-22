@@ -5,9 +5,11 @@
 //  기록 정리를 화면과 분리해 백그라운드에서 돌린다.
 //  원문을 먼저 저장하고 기록 화면은 바로 닫는다. 하루 보기에는 "정리하고 있어요" 배너가 보이고,
 //  결과가 오면 블록이 채워진다. 실패하면 원문이 남아 "다시 시도"할 수 있다.
+//  하루 정리에 동의하지 않았으면 원문만 저장하고 아무것도 보내지 않는다(OrganizeConsent).
 //
 
 import Foundation
+import SwiftData
 
 @MainActor
 @Observable
@@ -21,10 +23,19 @@ final class DayOrganizer {
         running.contains(entry.date)
     }
 
-    /// 새 입력: 원문을 저장하고 정리를 시작한다
+    /// 새 입력: 원문을 저장하고 정리를 시작한다.
+    /// 아직 정리하지 않은 원문(동의 전 · 실패)이 있으면 이어 붙여 함께 정리한다
     func organize(_ entry: DayEntry, text: String, kind: InputKind, audioDuration: TimeInterval?) {
         entry.inputs.append(RawInput(createdAt: .now, kind: kind, text: text, audioDuration: audioDuration))
-        run(entry, text: text)
+        let combined = [entry.pendingInput, text].compactMap { $0 }.joined(separator: "\n")
+        guard OrganizeConsent.isAccepted else {
+            // 동의 전: 원문만 남긴다. 하루 보기에 그대로 보이고, 동의하면 retry로 정리한다
+            entry.pendingInput = combined
+            entry.organizeError = nil
+            entry.touch()
+            return
+        }
+        run(entry, text: combined)
     }
 
     /// 실패했거나 앱이 꺼져 멈춘 정리를 다시 시도한다
@@ -33,7 +44,15 @@ final class DayOrganizer {
         run(entry, text: text)
     }
 
+    /// 동의한 직후: 정리하지 않고 쌓아 둔 날을 모두 정리한다
+    func organizePending(in context: ModelContext) {
+        let pending = (try? context.fetch(FetchDescriptor<DayEntry>(predicate: #Predicate { $0.pendingInput != nil }))) ?? []
+        for entry in pending { retry(entry) }
+    }
+
     private func run(_ entry: DayEntry, text: String) {
+        // 동의 없이는 보내지 않는다 (모든 정리 경로가 여기를 지난다)
+        guard OrganizeConsent.isAccepted else { return }
         entry.pendingInput = text
         entry.organizeError = nil
         entry.touch()

@@ -30,6 +30,8 @@ enum Theme {
     static let segment = Color(hex: 0xEFEEEA)
     static let accent = Color(hex: 0x2F6FAE)
     static let record = Color(hex: 0xB4532A)
+    /// 꺼진 스위치 · 쪽 표시 점
+    static let line = Color(hex: 0xD9D6CF)
 
     // 개체 하이라이트 (장소 · 음식 · 사람)
     static let placeBg = Color(hex: 0xDCE8F5), placeFg = Color(hex: 0x1E4A75)
@@ -50,6 +52,11 @@ enum Theme {
     static func dayColor(_ index: Int) -> Color {
         tripColors[index % tripColors.count]
     }
+
+    /// 아침 → 밤 다섯 점 (온보딩 그림 · 정리해 볼까요? 카드)
+    static let dayDots: [Color] = [
+        Slot.morning.ink, Color(hex: 0xC08A00), Color(hex: 0x2E7D4F), record, Slot.night.ink,
+    ]
 
     static let radius: CGFloat = 14
 }

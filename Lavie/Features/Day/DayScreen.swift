@@ -103,6 +103,7 @@ struct DayScreen: View {
     @State private var showSpecialSheet = false
     @State private var showColorSheet = false
     @State private var collapsed: Set<Slot> = []
+    @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
 
     init(date: Date, showsTripLink: Bool = true, isPaged: Bool = false) {
         self.date = date.startOfDay
@@ -128,6 +129,12 @@ struct DayScreen: View {
             if UserDefaults.standard.bool(forKey: "LVRecord"), isPaged, date == router.selectedDate { showRecord = true }
         }
         #endif
+        // 첫 화면 안내에서 기록하기를 누르면 보고 있는 날의 기록 화면을 연다
+        .onChange(of: router.recordRequested) { _, requested in
+            guard requested, isPaged, date == router.selectedDate else { return }
+            router.recordRequested = false
+            showRecord = true
+        }
         .fullScreenCover(isPresented: $showRecord) {
             RecordScreen(date: date)
         }
@@ -201,6 +208,9 @@ struct DayScreen: View {
                         .padding(.top, 8)
                 } else if entry?.pendingInput == nil {
                     emptyDay
+                } else if let entry, consent != .accepted, !DayOrganizer.shared.isRunning(entry) {
+                    // 정리하지 않고 쓴 글만 있는 날
+                    PendingSlotRows()
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
@@ -324,6 +334,7 @@ struct DayScreen: View {
                 Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "square.and.pencil")
             }
             .buttonStyle(PrimaryButtonStyle())
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { reportRecordButton($0) }
             // 정리 중에 또 기록하면 두 정리가 같은 날에 겹친다
             .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
             .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
@@ -355,6 +366,13 @@ struct DayScreen: View {
     }
 
     // MARK: - Actions
+
+    /// 첫 화면 안내(RecordHint)가 가리킬 기록하기 버튼 위치. 보고 있는 빈 날만 알린다
+    private func reportRecordButton(_ frame: CGRect) {
+        guard isPaged, date == router.selectedDate else { return }
+        let isEmptyDay = (entry?.blocks.isEmpty ?? true) && entry?.pendingInput == nil
+        router.recordButtonFrame = isEmptyDay ? frame : nil
+    }
 
     private func toggle(_ slot: Slot) {
         withAnimation(.snappy) {

@@ -192,3 +192,33 @@ struct CompactFormatTests {
         #expect(CompactFormat.change(from: "잘못된 줄") == nil)
     }
 }
+
+/// 하루 정리 동의 전에는 아무것도 보내지 않고 원문만 쌓는다
+@MainActor
+@Suite(.serialized)
+struct OrganizeConsentTests {
+    @Test func declinedKeepsRawTextWithoutRunning() throws {
+        let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: OrganizeConsent.key)
+        defer { defaults.set(saved, forKey: OrganizeConsent.key) }
+        defaults.set(OrganizeConsent.declined.rawValue, forKey: OrganizeConsent.key)
+
+        let container = try ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let entry = DayEntry(date: Date.now.startOfDay.adding(days: -400))
+        container.mainContext.insert(entry)
+        let organizer = DayOrganizer()
+
+        organizer.organize(entry, text: "첫 글", kind: .text, audioDuration: nil)
+        organizer.organize(entry, text: "둘째 글", kind: .text, audioDuration: nil)
+        organizer.retry(entry)
+
+        #expect(!organizer.isRunning(entry))
+        #expect(entry.inputs.count == 2)
+        #expect(entry.pendingInput == "첫 글\n둘째 글")
+        #expect(entry.organizeError == nil)
+        #expect(entry.blocks.isEmpty)
+    }
+}
