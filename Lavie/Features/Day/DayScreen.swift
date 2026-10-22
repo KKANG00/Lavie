@@ -33,12 +33,12 @@ struct DayTab: View {
     }
 }
 
-/// 하루 탭의 좌우 넘김: 어제 · 오늘 · 내일 세 쪽만 두고, 손을 떼면 미끄러지지 않고 바로 그날로 바뀐다.
+/// 하루 탭의 좌우 넘김: 기본 paging 그대로. 어제 · 그날 · 내일 세 쪽만 두고,
+/// 넘김이 멈추면(idle) 날짜를 바꾸고 애니메이션 없이 가운데로 되돌린다(같은 화면이라 보이지 않는다).
 /// 기본 가로 스크롤이라 사진 줄 · 세로 스크롤과의 제스처 우선순위는 시스템이 정한다.
 private struct DayPager: View {
     @Environment(AppRouter.self) private var router
     @State private var position = ScrollPosition(idType: Date.self)
-    @State private var landing = PageLanding()
 
     private var days: [Date] { (-1...1).map { router.selectedDate.adding(days: $0) } }
 
@@ -55,20 +55,13 @@ private struct DayPager: View {
             .scrollTargetLayout()
         }
         .scrollPosition($position)
-        .scrollTargetBehavior(DayPagingBehavior(landing: landing))
+        .scrollTargetBehavior(.paging)
         .scrollIndicators(.hidden)
-        .onScrollPhaseChange { old, new, context in
-            if new == .tracking || new == .interacting {
-                landing.page = nil
-            } else if old == .interacting {
-                // 손을 뗀 순간 갈 쪽으로 바로 바꾼다. 감속(미끄러짐)은 가운데로 되돌리며 끊긴다
-                settle(on: landing.page ?? page(at: context.geometry))
-            } else if new == .idle {
-                recenter()
-            }
+        .onScrollPhaseChange { _, new, context in
+            if new == .idle { settle(on: page(at: context.geometry)) }
         }
         // 버튼(이전 · 다음 · 오늘)으로 날짜가 바뀌어도 가운데 쪽을 보여준다
-        .onChange(of: router.selectedDate, initial: true) { recenter() }
+        .onChange(of: router.selectedDate, initial: true) { settle(on: 1) }
     }
 
     /// 지금 보이는 쪽: 0 어제, 1 그날, 2 내일
@@ -86,25 +79,6 @@ private struct DayPager: View {
             if shift != 0 { router.selectedDate = router.selectedDate.adding(days: shift) }
             position.scrollTo(id: router.selectedDate)
         }
-    }
-
-    private func recenter() { settle(on: 1) }
-}
-
-/// 손을 뗄 때 paging이 고른 쪽을 기억해 둔다 (스크롤 단계 변화보다 먼저 불린다)
-private nonisolated final class PageLanding: @unchecked Sendable {
-    var page: Int?
-}
-
-/// 기본 paging과 같은 기준으로 쪽을 고르고, 고른 쪽을 PageLanding에 남긴다
-private nonisolated struct DayPagingBehavior: ScrollTargetBehavior {
-    let landing: PageLanding
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        PagingScrollTargetBehavior().updateTarget(&target, context: context)
-        let width = context.contentSize.width / 3
-        guard width > 0 else { return }
-        landing.page = Int((target.rect.minX / width).rounded())
     }
 }
 
