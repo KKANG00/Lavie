@@ -18,6 +18,8 @@ struct SettingsScreen: View {
     @Environment(\.openURL) private var openURL
     @AppStorage("weatherAutoFill") private var weatherAutoFill = true
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
+    @AppStorage(CalendarStyle.tripBandKey) private var tripBandHex = CalendarStyle.defaultTripBand
+    @AppStorage(CalendarStyle.todayBorderKey) private var todayBorderHex = CalendarStyle.defaultTodayBorder
     @State private var weatherLegalURL: URL?
     @State private var confirmReset = false
     @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
@@ -68,6 +70,11 @@ struct SettingsScreen: View {
                     }
                 } footer: {
                     Text("말 속에 날씨 언급이 없으면 그날 장소 · 사진 위치(없으면 현재 위치)로 날씨를 찾아 채워요.")
+                }
+
+                Section("모아보기 달력") {
+                    CalendarColorPicker(title: "여행 띠", hex: $tripBandHex)
+                    CalendarColorPicker(title: "오늘 테두리", hex: $todayBorderHex)
                 }
 
                 Section("데이터") {
@@ -202,5 +209,34 @@ private struct PermissionRow: View {
         } label: {
             Label(title, systemImage: icon)
         }
+    }
+}
+
+/// 달력 색 고르기: 정해 둔 색 중 하나
+private struct CalendarColorPicker: View {
+    let title: String
+    @Binding var hex: Int
+
+    var body: some View {
+        Picker(selection: $hex) {
+            ForEach(CalendarStyle.choices, id: \.hex) { choice in
+                Label {
+                    Text(choice.name)
+                } icon: {
+                    Image(systemName: "circle.fill")
+                        .foregroundStyle(CalendarStyle.color(choice.hex))
+                }
+                .tag(choice.hex)
+            }
+        } label: {
+            HStack {
+                Text(title)
+                Spacer()
+                Circle()
+                    .fill(CalendarStyle.color(hex))
+                    .frame(width: 14, height: 14)
+            }
+        }
+        .pickerStyle(.navigationLink)
     }
 }

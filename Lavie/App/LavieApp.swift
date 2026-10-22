@@ -5,12 +5,17 @@
 //  Created by KKANG on 10/14/26.
 //
 
-import SwiftUI
 import SwiftData
+import SwiftUI
+import TipKit
 
 @main
 struct LavieApp: App {
     @State private var router = AppRouter()
+
+    init() {
+        try? Tips.configure()
+    }
 
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([

@@ -9,6 +9,8 @@ import SwiftUI
 
 struct DaySummaryCard: View {
     @Bindable var entry: DayEntry
+    /// 넘김용 옆 날 쪽에서는 팁을 띄우지 않는다
+    var showsTips = true
     var onPickMood: () -> Void
     var onEditSong: () -> Void
     @State private var weatherLegalURL: URL?
@@ -19,7 +21,7 @@ struct DaySummaryCard: View {
             summary
             if entry.special == nil, entry.specialSuggestion == nil {
                 Divider().overlay(Theme.border.opacity(0.6))
-                SpecialPromptRow(entry: entry)
+                SpecialPromptRow(entry: entry, showsTip: showsTips)
             }
             Divider().overlay(Theme.border.opacity(0.6)).padding(.horizontal, 18)
             HStack(spacing: 0) {

@@ -278,12 +278,14 @@ private struct ColorDayCell: View {
     let trip: Trip?
     let dimmed: Bool
     var isSelected = false
+    @AppStorage(CalendarStyle.tripBandKey) private var tripBandHex = CalendarStyle.defaultTripBand
+    @AppStorage(CalendarStyle.todayBorderKey) private var todayBorderHex = CalendarStyle.defaultTodayBorder
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(date.koString("d"))
                 .font(LVFont.mono(12, .medium))
-                .foregroundStyle(date.isToday ? Theme.accent : (entry == nil ? Theme.muted : Theme.ink))
+                .foregroundStyle(date.isToday ? CalendarStyle.color(todayBorderHex) : (entry == nil ? Theme.muted : Theme.ink))
                 .padding(.leading, 7)
                 .padding(.top, 6)
             Spacer(minLength: 0)
@@ -307,7 +309,7 @@ private struct ColorDayCell: View {
             if isSelected {
                 RoundedRectangle(cornerRadius: 12).stroke(Theme.ink, lineWidth: 2.5)
             } else if date.isToday {
-                RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: 2)
+                RoundedRectangle(cornerRadius: 12).stroke(CalendarStyle.color(todayBorderHex), lineWidth: 2)
             }
         }
         .overlay(alignment: .topTrailing) {
@@ -324,8 +326,8 @@ private struct ColorDayCell: View {
 
     @ViewBuilder
     private var tripBand: some View {
-        if let trip {
-            Theme.tripColor(trip).frame(height: 4)
+        if trip != nil {
+            CalendarStyle.color(tripBandHex).frame(height: 4)
         } else {
             Color.clear.frame(height: 4)
         }

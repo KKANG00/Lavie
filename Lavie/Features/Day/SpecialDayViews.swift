@@ -2,27 +2,11 @@
 //  SpecialDayViews.swift
 //  Lavie
 //
-//  특별한 날: 이모지 배지 · AI 제안 카드 · 요약 카드 속 이모지 줄 · 편집 시트, 그리고 그날의 색 고르기
+//  특별한 날: 이모지 배지 · AI 제안 카드 · 요약 카드 속 이모지 줄 · 편집 시트
 //
 
 import SwiftUI
-
-/// 하루 보기 날짜 옆: 그날의 색 점
-struct DayHeaderActions: View {
-    @Bindable var entry: DayEntry
-    var onEditColor: () -> Void
-
-    var body: some View {
-        Button(action: onEditColor) {
-            Circle()
-                .fill(DayColor.color(for: entry))
-                .overlay(Circle().stroke(Theme.ink.opacity(0.15)))
-                .frame(width: 22, height: 22)
-                .frame(width: 44, height: 44)
-        }
-        .accessibilityLabel("그날의 색 바꾸기")
-    }
-}
+import TipKit
 
 /// 특별한 날 표시: 흰 동그라미 안의 종류 이모지 (달력 칸 · 목록 · 지도 핀 모서리에 얹는다)
 struct SpecialEmojiMark: View {
@@ -142,11 +126,14 @@ struct SpecialSuggestionBanner: View {
 /// 하루 요약 카드 아래 작은 줄: "특별한 날이었나요?" → 누르면 종류 이모지 줄이 펼쳐지고, 고르면 바로 표시
 struct SpecialPromptRow: View {
     @Bindable var entry: DayEntry
+    var showsTip = false
     @State private var expanded = false
+    private let tip = SpecialDayTip()
 
     var body: some View {
         VStack(spacing: 0) {
             Button {
+                tip.invalidate(reason: .actionPerformed)
                 withAnimation(.snappy) { expanded.toggle() }
             } label: {
                 HStack(spacing: 8) {
@@ -169,6 +156,7 @@ struct SpecialPromptRow: View {
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
+            .popoverTip(showsTip ? tip : nil, arrowEdge: .top)
 
             if expanded {
                 HStack(spacing: 4) {
@@ -313,52 +301,5 @@ struct SpecialDaySheet: View {
         entry.specialSuggestion = nil
         entry.touch()
         dismiss()
-    }
-}
-
-/// 그날의 색 고르기: 팔레트 + 자동
-struct DayColorSheet: View {
-    @Bindable var entry: DayEntry
-    @Environment(\.dismiss) private var dismiss
-
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 6)
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("그날의 색").font(LVFont.sans(17, .semibold))
-                Spacer()
-                if entry.colorIsUser == true {
-                    Button("자동으로") {
-                        entry.setColor(nil, byUser: false) // 앨범아트에서 다시 계산된다
-                        dismiss()
-                    }
-                    .font(LVFont.sans(13, .semibold))
-                    .foregroundStyle(Theme.accent)
-                }
-            }
-            LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(DayColor.palette, id: \.self) { hex in
-                    let selected = DayColor.hex(for: entry) == hex
-                    Button {
-                        entry.setColor(hex, byUser: true)
-                        dismiss()
-                    } label: {
-                        Circle()
-                            .fill(Color(hexString: hex))
-                            .overlay(Circle().stroke(selected ? Theme.ink : Theme.border, lineWidth: selected ? 2.5 : 1))
-                            .frame(height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("색 \(hex)\(selected ? ", 선택됨" : "")")
-                }
-            }
-            Text(entry.colorIsUser == true
-                 ? "직접 고른 색이에요."
-                 : "오늘의 음악 앨범아트에서 자동으로 골랐어요. 음악이 없으면 기분에 맞는 색을 써요.")
-                .font(LVFont.sans(12))
-                .foregroundStyle(Theme.muted)
-        }
-        .padding(20)
     }
 }

@@ -7,6 +7,7 @@
 
 import SwiftData
 import SwiftUI
+import TipKit
 
 /// 하루 탭: 날짜 이동 + 설정 진입
 struct DayTab: View {
@@ -43,16 +44,25 @@ private struct DayPager: View {
     private var days: [Date] { (-1...1).map { router.selectedDate.adding(days: $0) } }
 
     var body: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                ForEach(days, id: \.self) { day in
-                    DayScreen(date: day, isPaged: true)
-                        .containerRelativeFrame(.horizontal)
-                        // 옆 날은 넘길 때만 보이는 쪽이라 VoiceOver에서 뺀다
-                        .accessibilityHidden(day != router.selectedDate)
+        // paging은 스크롤 뷰 전체 폭 단위로 넘기므로, 쪽 폭도 가로 안전 영역까지 포함한 전체 폭으로 맞춘다.
+        // (Duo 펼침처럼 옆에 탭 막대가 있으면 안전 영역 폭만큼 다음 날이 비쳐 보였다)
+        // 안전 영역은 각 쪽 안쪽 여백으로 돌려준다. 일반 iPhone 세로는 가로 안전 영역이 0이라 그대로다.
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            ScrollView(.horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(days, id: \.self) { day in
+                        DayScreen(date: day, isPaged: true)
+                            .safeAreaPadding(.leading, insets.leading)
+                            .safeAreaPadding(.trailing, insets.trailing)
+                            .frame(width: proxy.size.width + insets.leading + insets.trailing)
+                            // 옆 날은 넘길 때만 보이는 쪽이라 VoiceOver에서 뺀다
+                            .accessibilityHidden(day != router.selectedDate)
+                    }
                 }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
+            .ignoresSafeArea(.container, edges: .horizontal)
         }
         .scrollPosition($position)
         .scrollTargetBehavior(.paging)
@@ -101,7 +111,7 @@ struct DayScreen: View {
     @State private var showMap = false
     @State private var showTripSheet = false
     @State private var showSpecialSheet = false
-    @State private var showColorSheet = false
+    private let moreTip = MoreMenuTip()
     @State private var collapsed: Set<Slot> = []
     @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
 
@@ -163,12 +173,6 @@ struct DayScreen: View {
                     .presentationDragIndicator(.visible)
             }
         }
-        .sheet(isPresented: $showColorSheet) {
-            if let entry {
-                DayColorSheet(entry: entry)
-                    .presentationDetents([.height(300)])
-            }
-        }
         .sheet(isPresented: $showTripSheet) {
             TripEditSheet(trip: nil, defaultStart: date)
         }
@@ -185,7 +189,7 @@ struct DayScreen: View {
                 SpreadPage(scrollsToTopOn: pageResetKey) {
                     header
                     OrganizingBanner(entry: entry)
-                    DaySummaryCard(entry: entry, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
+                    DaySummaryCard(entry: entry, showsTips: !isPaged || date == router.selectedDate, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
                     if trip != nil { routeCard(entry) }
                     DayPhotosSection(entry: entry)
                 }
@@ -200,7 +204,7 @@ struct DayScreen: View {
                 header
                 if let entry { OrganizingBanner(entry: entry) }
                 if let entry, !entry.blocks.isEmpty {
-                    DaySummaryCard(entry: entry, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
+                    DaySummaryCard(entry: entry, showsTips: !isPaged || date == router.selectedDate, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
                     // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
                     if trip != nil { routeCard(entry) }
                     slotSections(entry)
@@ -242,9 +246,6 @@ struct DayScreen: View {
                     .font(LVFont.sans(26, .bold))
                     .foregroundStyle(Theme.ink)
                 Spacer()
-                if let entry, !entry.blocks.isEmpty {
-                    DayHeaderActions(entry: entry, onEditColor: { showColorSheet = true })
-                }
                 if !date.isToday, isPaged {
                     Button("오늘") { router.selectedDate = Date.now.startOfDay }
                         .font(LVFont.sans(13, .semibold))
@@ -342,7 +343,10 @@ struct DayScreen: View {
             if hasContent {
                 Menu {
                     if trip == nil {
-                        Button("여행에 추가", systemImage: "suitcase") { showTripSheet = true }
+                        Button("여행에 추가", systemImage: "suitcase") {
+                            moreTip.invalidate(reason: .actionPerformed)
+                            showTripSheet = true
+                        }
                     }
                     Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
                         .disabled(true)
@@ -355,6 +359,15 @@ struct DayScreen: View {
                         .overlay(Circle().stroke(Theme.border))
                 }
                 .accessibilityLabel("더 보기")
+                // 넘김용 옆 날 쪽에서는 팁을 띄우지 않는다
+                .popoverTip(isPaged && date != router.selectedDate ? nil : moreTip, arrowEdge: .bottom)
+                .onAppear { MoreMenuTip.hasRecord = true }
+                .task {
+                    // 여행 팁이 닫히면 특별한 날 팁 차례
+                    for await status in moreTip.statusUpdates {
+                        if case .invalidated = status { SpecialDayTip.afterTripTip = true }
+                    }
+                }
             }
         }
         .padding(.horizontal, 16)
