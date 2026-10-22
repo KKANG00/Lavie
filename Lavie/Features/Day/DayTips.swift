@@ -8,6 +8,19 @@
 import SwiftUI
 import TipKit
 
+/// 온보딩 직후 빈 날의 기록하기 버튼
+struct FirstRecordTip: Tip {
+    @Parameter static var onboardingDone: Bool = false
+
+    var title: Text { Text("여기를 눌러 첫 하루를 남겨 보세요") }
+    var message: Text? { Text("글로 쓰기가 기본이에요. 말하기로 바꿀 수도 있어요.") }
+    var image: Image? { Image(systemName: "square.and.pencil") }
+
+    var rules: [Rule] {
+        #Rule(Self.$onboardingDone) { $0 == true }
+    }
+}
+
 /// 첫 기록이 생긴 뒤 "…" 버튼: 여행에 추가를 알려 준다
 struct MoreMenuTip: Tip {
     @Parameter static var hasRecord: Bool = false

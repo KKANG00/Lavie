@@ -112,6 +112,7 @@ struct DayScreen: View {
     @State private var showTripSheet = false
     @State private var showSpecialSheet = false
     private let moreTip = MoreMenuTip()
+    private let firstRecordTip = FirstRecordTip()
     @State private var collapsed: Set<Slot> = []
     @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
 
@@ -139,12 +140,6 @@ struct DayScreen: View {
             if UserDefaults.standard.bool(forKey: "LVRecord"), isPaged, date == router.selectedDate { showRecord = true }
         }
         #endif
-        // 첫 화면 안내에서 기록하기를 누르면 보고 있는 날의 기록 화면을 연다
-        .onChange(of: router.recordRequested) { _, requested in
-            guard requested, isPaged, date == router.selectedDate else { return }
-            router.recordRequested = false
-            showRecord = true
-        }
         .fullScreenCover(isPresented: $showRecord) {
             RecordScreen(date: date)
         }
@@ -330,12 +325,14 @@ struct DayScreen: View {
         let hasContent = !(entry?.blocks.isEmpty ?? true)
         return HStack(spacing: 10) {
             Button {
+                firstRecordTip.invalidate(reason: .actionPerformed)
                 showRecord = true
             } label: {
                 Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "square.and.pencil")
             }
             .buttonStyle(PrimaryButtonStyle())
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { reportRecordButton($0) }
+            // 온보딩 직후 보고 있는 빈 날에만
+            .popoverTip(isCurrentEmptyDay ? firstRecordTip : nil, arrowEdge: .bottom)
             // 정리 중에 또 기록하면 두 정리가 같은 날에 겹친다
             .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
             .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
@@ -380,11 +377,8 @@ struct DayScreen: View {
 
     // MARK: - Actions
 
-    /// 첫 화면 안내(RecordHint)가 가리킬 기록하기 버튼 위치. 보고 있는 빈 날만 알린다
-    private func reportRecordButton(_ frame: CGRect) {
-        guard isPaged, date == router.selectedDate else { return }
-        let isEmptyDay = (entry?.blocks.isEmpty ?? true) && entry?.pendingInput == nil
-        router.recordButtonFrame = isEmptyDay ? frame : nil
+    private var isCurrentEmptyDay: Bool {
+        (!isPaged || date == router.selectedDate) && (entry?.blocks.isEmpty ?? true) && entry?.pendingInput == nil
     }
 
     private func toggle(_ slot: Slot) {

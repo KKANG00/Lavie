@@ -85,6 +85,8 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVTab collect` / `trips` | 시작 탭 지정 |
 | `-LVCollectMode map` | 모아보기를 지도로 |
 | `-LVOpenTrip YES` | 첫 여행 상세를 연다 |
+| `-LVOnboarding YES` | 온보딩을 다시 띄운다 |
+| `-LVShowTips YES` | 팁(TipKit)을 조건과 상관없이 모두 띄운다 |
 
 시뮬레이터 앱은 처음 실행할 때 예시 데이터를 넣는다.
 

@@ -14,6 +14,10 @@ struct LavieApp: App {
     @State private var router = AppRouter()
 
     init() {
+        #if DEBUG
+        // 시뮬레이터 확인용: -LVShowTips YES → 조건과 상관없이 팁을 모두 보여준다
+        if UserDefaults.standard.bool(forKey: "LVShowTips") { Tips.showAllTipsForTesting() }
+        #endif
         try? Tips.configure()
     }
 
