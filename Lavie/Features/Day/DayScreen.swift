@@ -141,8 +141,8 @@ struct DayScreen: View {
             if UserDefaults.standard.bool(forKey: "LVRecord"), isPaged, date == router.selectedDate { showRecord = true }
         }
         #endif
-        .confirmationDialog("이날 기록을 지우고 다시 기록할까요?", isPresented: $showWipeConfirm, titleVisibility: .visible) {
-            Button("지우고 다시 기록하기", role: .destructive, action: wipeAndRecord)
+        .confirmationDialog("이날 기록을 지울까요?", isPresented: $showWipeConfirm, titleVisibility: .visible) {
+            Button("기록 지우기", role: .destructive, action: wipeDay)
             Button("취소", role: .cancel) {}
         } message: {
             Text("쓴 글 · 블록 · 하루요약 · 기분 · 음악 · 날씨가 모두 지워지고 되돌릴 수 없어요. 사진첩의 사진은 그대로예요.")
@@ -404,11 +404,10 @@ struct DayScreen: View {
         #endif
     }
 
-    /// 다시 기록하기: 그날 기록을 모두 지우고 기록 화면을 연다
-    private func wipeAndRecord() {
+    /// 다시 기록하기: 그날 기록을 모두 지우고 빈 날 화면으로 둔다
+    private func wipeDay() {
         guard let entry else { return }
         withAnimation(.snappy) { entry.wipe(in: modelContext) }
-        showRecord = true
     }
 
     private var isCurrentEmptyDay: Bool {
