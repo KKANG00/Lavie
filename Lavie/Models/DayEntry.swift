@@ -93,6 +93,24 @@ final class DayEntry {
     func touch() {
         updatedAt = .now
     }
+
+    /// 하루를 기록 전으로 되돌린다 (다시 기록하기). 사진첩의 사진은 건드리지 않는다
+    func wipe(in context: ModelContext) {
+        for block in blocks { context.delete(block) }
+        blocks = []
+        inputs = []
+        summary = nil
+        weather = nil
+        mood = nil
+        song = nil
+        special = nil
+        specialSuggestion = nil
+        colorHex = nil
+        colorIsUser = nil
+        pendingInput = nil
+        organizeError = nil
+        touch()
+    }
 }
 
 @Model

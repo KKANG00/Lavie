@@ -60,9 +60,9 @@ struct AppShell: View {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in AppLock.shared.update(for: phase) }
         #if DEBUG
-        // 시뮬레이터 확인용: -LVOnboarding YES → 온보딩을 다시 본다
+        // 개발 빌드는 실행할 때마다 온보딩을 다시 본다. 건너뛰려면 -LVSkipOnboarding YES
         .onAppear {
-            if UserDefaults.standard.bool(forKey: "LVOnboarding") { forceOnboarding = true }
+            if !UserDefaults.standard.bool(forKey: "LVSkipOnboarding") { forceOnboarding = true }
         }
         #endif
     }

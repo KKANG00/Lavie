@@ -112,6 +112,7 @@ struct DayScreen: View {
     @State private var showTripSheet = false
     @State private var showSpecialSheet = false
     private let moreTip = MoreMenuTip()
+    @State private var showWipeConfirm = false
     private let firstRecordTip = FirstRecordTip()
     @State private var collapsed: Set<Slot> = []
     @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
@@ -140,6 +141,12 @@ struct DayScreen: View {
             if UserDefaults.standard.bool(forKey: "LVRecord"), isPaged, date == router.selectedDate { showRecord = true }
         }
         #endif
+        .confirmationDialog("이날 기록을 지우고 다시 기록할까요?", isPresented: $showWipeConfirm, titleVisibility: .visible) {
+            Button("지우고 다시 기록하기", role: .destructive, action: wipeAndRecord)
+            Button("취소", role: .cancel) {}
+        } message: {
+            Text("쓴 글 · 블록 · 하루요약 · 기분 · 음악 · 날씨가 모두 지워지고 되돌릴 수 없어요. 사진첩의 사진은 그대로예요.")
+        }
         .fullScreenCover(isPresented: $showRecord) {
             RecordScreen(date: date)
         }
@@ -337,16 +344,27 @@ struct DayScreen: View {
             .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
             .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
 
-            if hasContent {
+            if hasContent || isDevBuild {
                 Menu {
-                    if trip == nil {
-                        Button("여행에 추가", systemImage: "suitcase") {
-                            moreTip.invalidate(reason: .actionPerformed)
-                            showTripSheet = true
+                    if hasContent {
+                        if trip == nil {
+                            Button("여행에 추가", systemImage: "suitcase") {
+                                moreTip.invalidate(reason: .actionPerformed)
+                                showTripSheet = true
+                            }
                         }
+                        Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
+                            .disabled(true)
+                        Button("다시 기록하기", systemImage: "arrow.counterclockwise", role: .destructive) {
+                            showWipeConfirm = true
+                        }
+                        .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
                     }
-                    Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
-                        .disabled(true)
+                    #if DEBUG
+                    Button("테스트 기록 넣기 (개발용)", systemImage: "hammer") {
+                        SampleData.fillTestDay(date, in: modelContext)
+                    }
+                    #endif
                 } label: {
                     Image(systemName: "ellipsis")
                         .font(.system(size: 18, weight: .semibold))
@@ -357,8 +375,8 @@ struct DayScreen: View {
                 }
                 .accessibilityLabel("더 보기")
                 // 넘김용 옆 날 쪽에서는 팁을 띄우지 않는다
-                .popoverTip(isPaged && date != router.selectedDate ? nil : moreTip, arrowEdge: .bottom)
-                .onAppear { MoreMenuTip.hasRecord = true }
+                .popoverTip(!hasContent || (isPaged && date != router.selectedDate) ? nil : moreTip, arrowEdge: .bottom)
+                .onAppear { if hasContent { MoreMenuTip.hasRecord = true } }
                 .task {
                     // 여행 팁이 닫히면 특별한 날 팁 차례
                     for await status in moreTip.statusUpdates {
@@ -376,6 +394,22 @@ struct DayScreen: View {
     }
 
     // MARK: - Actions
+
+    /// 개발용 메뉴(테스트 기록 넣기)를 보여줄지
+    private var isDevBuild: Bool {
+        #if DEBUG
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// 다시 기록하기: 그날 기록을 모두 지우고 기록 화면을 연다
+    private func wipeAndRecord() {
+        guard let entry else { return }
+        withAnimation(.snappy) { entry.wipe(in: modelContext) }
+        showRecord = true
+    }
 
     private var isCurrentEmptyDay: Bool {
         (!isPaged || date == router.selectedDate) && (entry?.blocks.isEmpty ?? true) && entry?.pendingInput == nil

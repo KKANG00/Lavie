@@ -49,6 +49,21 @@ enum SampleData {
         )
     }
 
+    /// 개발용: 아무 날짜에나 시안의 하루를 넣는다. 그날 기록이 있으면 지우고 넣는다
+    static func fillTestDay(_ date: Date, in context: ModelContext) {
+        let date = date.startOfDay
+        let day = (try? context.fetch(FetchDescriptor<DayEntry>(predicate: #Predicate { $0.date == date })))?.first ?? {
+            let new = DayEntry(date: date)
+            context.insert(new)
+            return new
+        }()
+        day.wipe(in: context)
+        day.inputs = [RawInput(createdAt: .now, kind: .text, text: demoTranscript, audioDuration: nil)]
+        let dayContext = DayContext.make(date: date, entry: day, newInput: demoTranscript, photos: [])
+        DayComposer.apply(demoPatch, to: day, context: dayContext, resolver: SamplePlaceResolver())
+        day.touch()
+    }
+
     // MARK: - Seed
 
     static func seed(into context: ModelContext, today: Date = .now) {
