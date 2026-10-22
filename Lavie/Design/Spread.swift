@@ -56,7 +56,10 @@ private struct SpreadGutter: View {
 /// 한 페이지: 세로 스크롤 + 기본 여백
 struct SpreadPage<Content: View>: View {
     var spacing: CGFloat = 16
+    /// 이 값이 바뀌면 맨 위로 돌아간다 (예: 하루 넘김으로 날짜가 바뀔 때)
+    var scrollsToTopOn: AnyHashable?
     @ViewBuilder var content: Content
+    @State private var position = ScrollPosition(edge: .top)
 
     var body: some View {
         ScrollView {
@@ -67,5 +70,11 @@ struct SpreadPage<Content: View>: View {
             .padding(.bottom, 24)
         }
         .scrollIndicators(.hidden)
+        .scrollPosition($position)
+        .onChange(of: scrollsToTopOn) {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) { position.scrollTo(edge: .top) }
+        }
     }
 }
