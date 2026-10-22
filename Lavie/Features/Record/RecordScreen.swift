@@ -2,7 +2,7 @@
 //  RecordScreen.swift
 //  Lavie
 //
-//  말로 기록하기: 말하기/글로 쓰기 → 받아쓰기 + 개체 하이라이트 → AI가 찾은 것 → 하루 정리하기
+//  기록하기: 글로 쓰기(기본)/말하기 → 받아쓰기 + 개체 하이라이트(지난 기록 단어장) → 하루 정리하기
 //
 
 import SwiftData
@@ -36,9 +36,10 @@ struct TranscriptEntity: Hashable {
 struct RecordScreen: View {
     let date: Date
 
+    /// 글로 쓰기가 기본(왼쪽). 말하기는 오른쪽. 마지막에 쓴 방식을 기억한다
     enum Mode: String, CaseIterable {
-        case voice = "말하기"
         case text = "글로 쓰기"
+        case voice = "말하기"
     }
 
     @Environment(\.modelContext) private var modelContext
@@ -47,7 +48,7 @@ struct RecordScreen: View {
     @Query private var entries: [DayEntry]
     @State private var dayPhotos: [PhotoRef] = []
 
-    @State private var mode: Mode = .voice
+    @AppStorage("recordMode") private var mode: Mode = .text
     @State private var transcript = ""
     @State private var recorder = SpeechRecorder()
     /// 녹음을 시작할 때 이미 있던 내용. 받아쓴 말은 이 뒤에 붙는다
@@ -60,6 +61,11 @@ struct RecordScreen: View {
     @State private var calendar = CalendarReminders()
     @State private var addedReminders: Set<String> = []
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
+    /// 지난 기록에 나온 장소 · 음식 · 사람 · 노래 (긴 것부터)
+    @State private var lexicon: [TranscriptEntity] = []
+    /// 글로 쓰기 입력창 내용. 글자는 transcript와 같고, 하이라이트 색만 더해진다
+    @State private var editorText = AttributedString()
+    @State private var highlightTask: Task<Void, Never>?
 
 
     init(date: Date) {
@@ -73,9 +79,9 @@ struct RecordScreen: View {
     private var isPreparing: Bool { if case .preparing = recorder.phase { true } else { false } }
     private var isAppending: Bool { !(entry?.blocks.isEmpty ?? true) }
 
-    /// TODO(2~3단계): 실제 개체는 AI 결과에서 받는다. 지금은 데모 원문에서만 하이라이트.
+    /// 지금 글에 나온 단어장 항목
     private var entities: [TranscriptEntity] {
-        SampleData.demoEntities.filter { transcript.contains($0.text) }
+        lexicon.filter { transcript.contains($0.text) }
     }
 
     var body: some View {
@@ -88,7 +94,21 @@ struct RecordScreen: View {
         .onChange(of: recorder.text) { _, text in
             if capturing { transcript = recordBase + text }
         }
+        .onChange(of: transcript) { _, text in
+            // 받아쓰기 · 일정 추가처럼 입력창 밖에서 바뀐 글을 입력창에 맞춘다
+            guard String(editorText.characters) != text else { return }
+            var updated = AttributedString(text)
+            EntityLexicon.highlight(&updated, entities: entities, baseColor: Theme.ink)
+            editorText = updated
+        }
+        .onChange(of: editorText) { _, text in
+            let plain = String(text.characters)
+            if plain != transcript { transcript = plain }
+            scheduleHighlight()
+        }
         .task {
+            lexicon = EntityLexicon.load(from: modelContext)
+            if mode == .text { editorFocused = true }
             calendar.load(for: date)
             // 펼친 화면에서 참고용으로 보여 준다. 권한은 여기서 묻지 않는다(정리할 때 묻는다)
             dayPhotos = PhotoLibrary.dayPhotos(for: date)
@@ -239,7 +259,7 @@ struct RecordScreen: View {
                         .font(LVFont.sans(13))
                         .foregroundStyle(Theme.muted)
                 }
-                TextEditor(text: $transcript)
+                TextEditor(text: $editorText)
                     .focused($editorFocused)
                     .font(LVFont.sans(16))
                     .lineSpacing(6)
@@ -303,16 +323,21 @@ struct RecordScreen: View {
 
     private var highlighted: AttributedString {
         var result = AttributedString(transcript)
-        result.foregroundColor = Theme.ink
-        for entity in entities {
-            var searchRange = result.startIndex..<result.endIndex
-            while let range = result[searchRange].range(of: entity.text) {
-                result[range].backgroundColor = entity.background
-                result[range].foregroundColor = entity.foreground
-                searchRange = range.upperBound..<result.endIndex
-            }
-        }
+        EntityLexicon.highlight(&result, entities: entities, baseColor: Theme.ink)
         return result
+    }
+
+    /// 입력하다 잠깐 멈추면 색을 다시 칠한다. 한글 조합 중에 글을 바꾸면 조합이 끊겨서
+    /// 매 글자마다 칠하지 않고, 색이 실제로 달라질 때만 바꾼다
+    private func scheduleHighlight() {
+        highlightTask?.cancel()
+        highlightTask = Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            var updated = editorText
+            EntityLexicon.highlight(&updated, entities: entities, baseColor: Theme.ink)
+            if updated != editorText { editorText = updated }
+        }
     }
 
     /// 그날 캘린더 일정 리마인드. 탭하면 기록 내용에 추가된다
@@ -397,13 +422,19 @@ struct RecordScreen: View {
                     .font(LVFont.sans(13))
                     .foregroundStyle(Theme.muted)
                 HStack(spacing: 6) {
-                    CountChip(text: "장소 \(count(.place))", background: Theme.placeBg, foreground: Theme.placeFg)
-                    CountChip(text: "음식 \(count(.food))", background: Theme.foodBg, foreground: Theme.foodFg)
-                    CountChip(text: "사람 \(count(.person))", background: Theme.personBg, foreground: Theme.personFg)
+                    // 나온 종류만 보여준다
+                    if count(.place) > 0 {
+                        CountChip(text: "장소 \(count(.place))", background: Theme.placeBg, foreground: Theme.placeFg)
+                    }
+                    if count(.food) > 0 {
+                        CountChip(text: "음식 \(count(.food))", background: Theme.foodBg, foreground: Theme.foodFg)
+                    }
+                    if count(.person) > 0 {
+                        CountChip(text: "사람 \(count(.person))", background: Theme.personBg, foreground: Theme.personFg)
+                    }
                     if count(.music) > 0 {
                         CountChip(text: "음악 \(count(.music))", background: Theme.musicBg, foreground: Theme.musicFg)
                     }
-                    // TODO(4단계): PhotoKit 그날 사진 수
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

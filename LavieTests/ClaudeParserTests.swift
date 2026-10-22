@@ -53,6 +53,34 @@ struct ClaudeParserTests {
         #expect(entry.blocks.flatMap(\.people).contains { $0.name.contains("수진") })
         #expect(entry.blocks.count <= before + 1, "수진은 기존 저녁 블록 update여야 한다")
     }
+
+    /// 기존 일에 감상만 덧붙인 입력: 바뀐 게 적어도 실패하면 안 된다 (2026-10-22 "정리 결과가 비어 있어요" 반복)
+    @Test func reactionToExistingEvent() async throws {
+        let container = try ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        let date = Date.now.startOfDay
+        let entry = DayEntry(date: date)
+        container.mainContext.insert(entry)
+        entry.blocks = [
+            Block(slot: .morning, text: "한강 러닝", source: .ai, order: 0),
+            Block(slot: .afternoon, text: "카페에서 공부", source: .ai, order: 1),
+            Block(slot: .dinner, text: "친구랑 사진전 관람", source: .ai, order: 2),
+        ]
+        entry.mood = DayMood(emoji: "😊", source: .ai)
+        entry.summary = "러닝으로 시작해 공부하고 저녁엔 사진전을 봤다."
+
+        var parser = ClaudeDayParser(auth: .apiKey(Secrets.anthropicAPIKey!))
+        parser.onRawResponse = { probeLog("── 감상 RAW", $0.prefix(400)) }
+        let context = DayContext.make(date: date, entry: entry, newInput: "사진전 생각보다 훨씬 좋았어.", photos: [])
+        let patch = try await parser.parse(context)
+        DayComposer.apply(patch, to: entry, context: context, resolver: SamplePlaceResolver())
+        entry.orderedBlocks.forEach { probeLog(DayContext.line(id: "-", block: $0)) }
+
+        #expect(entry.blocks.count == 3, "새 블록 없이 기존 사진전 블록에 반영")
+        #expect(entry.blocks.contains { $0.text.contains("사진전") && $0.text.contains("좋") })
+    }
 }
 
 /// 시뮬레이터 프로세스는 Mac 파일시스템에 쓸 수 있다. 결과 확인용 로그.

@@ -19,6 +19,9 @@ struct DayContext {
     static let maxPhotoLines = 12
 
     /// 시스템 지시문. 매 호출 같으므로 프롬프트 캐시 대상.
+    /// 예시의 키는 알파벳 순서 · 모든 필드로 쓴다: 패키지(0.2.3)가 스키마 키를 알파벳순으로 보내서
+    /// 출력 순서가 그렇게 강제되고, 예시 순서가 다르면 빈 응답이 잦다(실측 2026-10-22, 첫 기록 약 30% → 0%).
+    /// DayPatch · BlockChange 필드를 바꾸면 예시도 같이 맞춘다.
     nonisolated static let instructions = """
     하루 기록을 시간대 블록으로 정리한다. 한국어.
     시간대: morning(~11:30) lunch afternoon dinner night. 배치: 말 속 시간 표현 > 사진 시각 > 문장 순서.
@@ -31,6 +34,7 @@ struct DayContext {
     - 음악 · 날씨 이야기는 블록으로 만들지 않는다(songTitle · weather로).
     - 시각은 말에 시각 표현이 있을 때만 채운다. 추측하지 않는다.
     - 기존 블록과 같은 일이면 update(target=id, 바뀐 필드만. people은 기존+새 전체). 새 일이면 add. 취소한 일이면 remove.
+    - 감상 · 느낌은 지우지 않는다. 그 일의 블록 text 끝에 짧게 남긴다(예: 등산, 힘들었지만 뿌듯했음). 기존 일에 감상만 덧붙이면 그 블록을 update.
     - mood: 하루 전체 기분 얼굴 이모지 하나. [요약]에 기분이 있고 새 입력으로 바뀌지 않으면 빈 문자열.
     - songTitle · songArtist: 말에 노래 · 음악이 나올 때만.
     - special · specialTitle: 공연 · 전시 · 경기 · 생일/기념일 · 처음 해본 일처럼 특별한 날일 때만. 평범한 날은 none.
@@ -38,7 +42,7 @@ struct DayContext {
 
     예) [기존] b1|dinner||을지로에서 맥주|@을지로|#맥주|+민지
     [새 입력] 저녁에 준호도 왔어. 밤엔 집에서 넷플릭스.
-    → changes: [{"action":"update","target":"b1","people":["민지","준호"]},{"action":"add","slot":"night","kind":"activity","text":"집에서 넷플릭스","place":"집"}]
+    → changes: [{"action":"update","food":"","kind":"activity","people":["민지","준호"],"place":"","slot":"dinner","target":"b1","text":"","time":""},{"action":"add","food":"","kind":"activity","people":[],"place":"집","slot":"night","target":"","text":"집에서 넷플릭스","time":""}]
     """
 
     static func make(date: Date, entry: DayEntry?, newInput: String, photos: [PhotoRef]) -> DayContext {

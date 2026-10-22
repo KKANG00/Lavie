@@ -6,8 +6,18 @@
 //  효과가 확인된 규칙(음악 · 날씨는 블록 아님, 장소 이름 그대로)만 앱 프롬프트(v1)에 옮겼다.
 //
 
+import Foundation
+@testable import Lavie
+
 enum EvalPrompts {
     /// 개선 프롬프트 v2: 요약 문체 · 기분 기준 · 장소 표기 · 음악/날씨 분리 · 음식 여러 개
+    /// v1 + 예시를 실제 출력 키 순서(알파벳, 모든 필드)로. 패키지가 스키마 키를 정렬해 보내서
+    /// 예시 순서와 출력 순서가 다르면 빈 응답이 잦았다(실측 2026-10-22).
+    static let v1alpha = DayContext.instructions.replacingOccurrences(
+        of: #"→ changes: [{"action":"update","target":"b1","people":["민지","준호"]},{"action":"add","slot":"night","kind":"activity","text":"집에서 넷플릭스","place":"집"}]"#,
+        with: #"→ changes: [{"action":"update","food":"","kind":"activity","people":["민지","준호"],"place":"","slot":"dinner","target":"b1","text":"","time":""},{"action":"add","food":"","kind":"activity","people":[],"place":"집","slot":"night","target":"","text":"집에서 넷플릭스","time":""}]"#
+    )
+
     static let v2 = """
     사용자가 말로 남긴 하루 이야기를 하루 기록 앱의 데이터로 정리한다. 한국어.
     시간대: morning(~11:30) lunch afternoon dinner night. 배치: 말 속 시간 표현 > 사진 시각 > 문장 순서. 퇴근 후 운동 · 약속은 dinner, 자기 전 일은 night.

@@ -15,14 +15,7 @@ struct DayTab: View {
 
     var body: some View {
         NavigationStack {
-            DayScreen(date: router.selectedDate) { offset in
-                // 날짜를 넘길 때는 애니메이션 없이 바로 바꾼다 (내용이 출렁거려 보여서)
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    router.selectedDate = router.selectedDate.adding(days: offset)
-                }
-            }
+            DayPager()
             .toolbar {
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Button("이전 날", systemImage: "chevron.left") {
@@ -40,10 +33,85 @@ struct DayTab: View {
     }
 }
 
+/// 하루 탭의 좌우 넘김: 어제 · 오늘 · 내일 세 쪽만 두고, 손을 떼면 미끄러지지 않고 바로 그날로 바뀐다.
+/// 기본 가로 스크롤이라 사진 줄 · 세로 스크롤과의 제스처 우선순위는 시스템이 정한다.
+private struct DayPager: View {
+    @Environment(AppRouter.self) private var router
+    @State private var position = ScrollPosition(idType: Date.self)
+    @State private var landing = PageLanding()
+
+    private var days: [Date] { (-1...1).map { router.selectedDate.adding(days: $0) } }
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 0) {
+                ForEach(days, id: \.self) { day in
+                    DayScreen(date: day, isPaged: true)
+                        .containerRelativeFrame(.horizontal)
+                        // 옆 날은 넘길 때만 보이는 쪽이라 VoiceOver에서 뺀다
+                        .accessibilityHidden(day != router.selectedDate)
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollPosition($position)
+        .scrollTargetBehavior(DayPagingBehavior(landing: landing))
+        .scrollIndicators(.hidden)
+        .onScrollPhaseChange { old, new, context in
+            if new == .tracking || new == .interacting {
+                landing.page = nil
+            } else if old == .interacting {
+                // 손을 뗀 순간 갈 쪽으로 바로 바꾼다. 감속(미끄러짐)은 가운데로 되돌리며 끊긴다
+                settle(on: landing.page ?? page(at: context.geometry))
+            } else if new == .idle {
+                recenter()
+            }
+        }
+        // 버튼(이전 · 다음 · 오늘)으로 날짜가 바뀌어도 가운데 쪽을 보여준다
+        .onChange(of: router.selectedDate, initial: true) { recenter() }
+    }
+
+    /// 지금 보이는 쪽: 0 어제, 1 그날, 2 내일
+    private func page(at geometry: ScrollGeometry) -> Int {
+        let width = geometry.contentSize.width / 3
+        guard width > 0 else { return 1 }
+        return Int(((geometry.contentOffset.x + geometry.contentInsets.leading) / width).rounded())
+    }
+
+    private func settle(on page: Int) {
+        let shift = min(max(page - 1, -1), 1)
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            if shift != 0 { router.selectedDate = router.selectedDate.adding(days: shift) }
+            position.scrollTo(id: router.selectedDate)
+        }
+    }
+
+    private func recenter() { settle(on: 1) }
+}
+
+/// 손을 뗄 때 paging이 고른 쪽을 기억해 둔다 (스크롤 단계 변화보다 먼저 불린다)
+private nonisolated final class PageLanding: @unchecked Sendable {
+    var page: Int?
+}
+
+/// 기본 paging과 같은 기준으로 쪽을 고르고, 고른 쪽을 PageLanding에 남긴다
+private nonisolated struct DayPagingBehavior: ScrollTargetBehavior {
+    let landing: PageLanding
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        PagingScrollTargetBehavior().updateTarget(&target, context: context)
+        let width = context.contentSize.width / 3
+        guard width > 0 else { return }
+        landing.page = Int((target.rect.minX / width).rounded())
+    }
+}
+
 struct DayScreen: View {
     let date: Date
-    /// 날짜 이동(스와이프). nil이면 고정된 하루(여행 상세에서 들어온 경우)
-    var onShiftDay: ((Int) -> Void)?
+    /// 하루 탭의 좌우 넘김 안에 있는지. 아니면 고정된 하루(여행 상세 · 모아보기 미리보기)
+    var isPaged = false
     var showsTripLink = true
 
     @Environment(\.modelContext) private var modelContext
@@ -60,14 +128,12 @@ struct DayScreen: View {
     @State private var showTripSheet = false
     @State private var showSpecialSheet = false
     @State private var showColorSheet = false
-    /// 좌우로 넘기는 중이면 블록 · 버튼 탭을 무시한다 (넘기다 시트가 열리던 문제)
-    @State private var isSwiping = false
     @State private var collapsed: Set<Slot> = []
 
-    init(date: Date, showsTripLink: Bool = true, onShiftDay: ((Int) -> Void)? = nil) {
+    init(date: Date, showsTripLink: Bool = true, isPaged: Bool = false) {
         self.date = date.startOfDay
         self.showsTripLink = showsTripLink
-        self.onShiftDay = onShiftDay
+        self.isPaged = isPaged
         let day = date.startOfDay
         _entries = Query(filter: #Predicate<DayEntry> { $0.date == day })
     }
@@ -78,12 +144,11 @@ struct DayScreen: View {
     var body: some View {
         layout
         .background(Theme.background)
-        .simultaneousGesture(swipeToChangeDay)
         .navigationBarTitleDisplayMode(.inline)
         #if DEBUG
         .onAppear {
             // 시뮬레이터 확인용: -LVRecord YES
-            if UserDefaults.standard.bool(forKey: "LVRecord"), onShiftDay != nil { showRecord = true }
+            if UserDefaults.standard.bool(forKey: "LVRecord"), isPaged, date == router.selectedDate { showRecord = true }
         }
         #endif
         .fullScreenCover(isPresented: $showRecord) {
@@ -136,7 +201,7 @@ struct DayScreen: View {
                 SpreadPage {
                     header
                     OrganizingBanner(entry: entry)
-                    DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
+                    DaySummaryCard(entry: entry, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
                     if trip != nil { routeCard(entry) }
                     DayPhotosSection(entry: entry)
                 }
@@ -151,7 +216,7 @@ struct DayScreen: View {
                 header
                 if let entry { OrganizingBanner(entry: entry) }
                 if let entry, !entry.blocks.isEmpty {
-                    DaySummaryCard(entry: entry, onPickMood: tap { showMoodPicker = true }, onEditSong: tap { showSongEditor = true })
+                    DaySummaryCard(entry: entry, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
                     // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
                     if trip != nil { routeCard(entry) }
                     slotSections(entry)
@@ -173,8 +238,8 @@ struct DayScreen: View {
                 blocks: entry.blocks(in: slot),
                 isCollapsed: collapsed.contains(slot),
                 onToggle: { toggle(slot) },
-                onEdit: { block in tap { editTarget = .existing(block) }() },
-                onAdd: tap { editTarget = .new(slot) },
+                onEdit: { editTarget = .existing($0) },
+                onAdd: { editTarget = .new(slot) },
                 onMove: { move($0, to: $1) },
                 onDelete: { delete($0) }
             )
@@ -191,9 +256,9 @@ struct DayScreen: View {
                     .foregroundStyle(Theme.ink)
                 Spacer()
                 if let entry, !entry.blocks.isEmpty {
-                    DayHeaderActions(entry: entry, onEditColor: tap { showColorSheet = true })
+                    DayHeaderActions(entry: entry, onEditColor: { showColorSheet = true })
                 }
-                if !date.isToday, onShiftDay != nil {
+                if !date.isToday, isPaged {
                     Button("오늘") { router.selectedDate = Date.now.startOfDay }
                         .font(LVFont.sans(13, .semibold))
                         .foregroundStyle(Theme.ink2)
@@ -206,12 +271,12 @@ struct DayScreen: View {
                 HStack(spacing: 6) {
                     if let trip { tripBadge(trip) }
                     if let special = entry?.special {
-                        SpecialBadge(special: special, onTap: tap { showSpecialSheet = true })
+                        SpecialBadge(special: special, onTap: { showSpecialSheet = true })
                     }
                 }
             }
             if let entry, entry.special == nil, let suggestion = entry.specialSuggestion {
-                SpecialSuggestionBanner(entry: entry, suggestion: suggestion, onOtherKind: tap { showSpecialSheet = true })
+                SpecialSuggestionBanner(entry: entry, suggestion: suggestion, onOtherKind: { showSpecialSheet = true })
                     .padding(.top, 6)
             }
         }
@@ -267,55 +332,48 @@ struct DayScreen: View {
         }
     }
 
+    // 기록이 없는 날엔 여행 만들기를 두지 않는다 (라비는 다녀온 뒤 기록하는 앱)
     private var emptyDay: some View {
-        VStack(spacing: 16) {
-            EmptyStateCard(
-                icon: "waveform",
-                title: date.isToday ? "오늘 하루를 말해보세요" : "이날은 기록이 없어요",
-                message: "있었던 일을 1~2분 편하게 말하면\n시간대별로 정리해 드릴게요."
-            )
-            if trip == nil {
-                Button {
-                    showTripSheet = true
-                } label: {
-                    Label("이날로 여행 만들기", systemImage: "suitcase")
-                        .font(LVFont.sans(14, .semibold))
-                        .foregroundStyle(Theme.ink2)
-                }
-            }
-        }
-        .padding(.top, 24)
+        EmptyDayView(date: date)
+            .padding(.top, 4)
     }
 
     private var bottomBar: some View {
         let hasContent = !(entry?.blocks.isEmpty ?? true)
-        return HStack(spacing: 10) {
-            Button {
-                showRecord = true
-            } label: {
-                Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "mic")
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            // 정리 중에 또 기록하면 두 정리가 같은 날에 겹친다
-            .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
-            .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
-
-            if hasContent {
-                Menu {
-                    if trip == nil {
-                        Button("여행에 추가", systemImage: "suitcase") { showTripSheet = true }
-                    }
-                    Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
-                        .disabled(true)
+        return VStack(spacing: 6) {
+            HStack(spacing: 10) {
+                Button {
+                    showRecord = true
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(Theme.ink)
-                        .frame(width: 54, height: 54)
-                        .background(Theme.card, in: .circle)
-                        .overlay(Circle().stroke(Theme.border))
+                    Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "square.and.pencil")
                 }
-                .accessibilityLabel("더 보기")
+                .buttonStyle(PrimaryButtonStyle())
+                // 정리 중에 또 기록하면 두 정리가 같은 날에 겹친다
+                .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
+                .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
+
+                if hasContent {
+                    Menu {
+                        if trip == nil {
+                            Button("여행에 추가", systemImage: "suitcase") { showTripSheet = true }
+                        }
+                        Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
+                            .disabled(true)
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Theme.ink)
+                            .frame(width: 54, height: 54)
+                            .background(Theme.card, in: .circle)
+                            .overlay(Circle().stroke(Theme.border))
+                    }
+                    .accessibilityLabel("더 보기")
+                }
+            }
+            if !hasContent {
+                Text("글로 쓰기 · 말하기 모두 돼요")
+                    .font(LVFont.sans(12))
+                    .foregroundStyle(Theme.muted)
             }
         }
         .padding(.horizontal, 16)
@@ -327,40 +385,6 @@ struct DayScreen: View {
     }
 
     // MARK: - Actions
-
-    private var swipeToChangeDay: some Gesture {
-        DragGesture(minimumDistance: 10)
-            .onChanged { value in
-                guard onShiftDay != nil, !isSwiping else { return }
-                let dx = value.translation.width, dy = value.translation.height
-                if abs(dx) > 12, abs(dx) > abs(dy) {
-                    isSwiping = true
-                    // 제스처가 취소돼 onEnded가 안 와도 탭이 영영 막히지 않게
-                    Task {
-                        try? await Task.sleep(for: .seconds(1.5))
-                        isSwiping = false
-                    }
-                }
-            }
-            .onEnded { value in
-                defer {
-                    // 손을 뗀 직후 들어오는 버튼 탭까지 막고 풀어 준다
-                    Task {
-                        try? await Task.sleep(for: .milliseconds(300))
-                        isSwiping = false
-                    }
-                }
-                guard let onShiftDay else { return }
-                let dx = value.translation.width, dy = value.translation.height
-                guard abs(dx) > 80, abs(dx) > abs(dy) * 2 else { return }
-                onShiftDay(dx < 0 ? 1 : -1)
-            }
-    }
-
-    /// 넘기는 중이 아닐 때만 실행되는 탭 동작
-    private func tap(_ action: @escaping () -> Void) -> () -> Void {
-        { if !isSwiping { action() } }
-    }
 
     private func toggle(_ slot: Slot) {
         withAnimation(.snappy) {

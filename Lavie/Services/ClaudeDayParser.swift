@@ -68,10 +68,8 @@ nonisolated struct ClaudeDayParser: DayParser {
         onRawResponse?(response.rawContent.jsonString)
         onUsage?(String(describing: session.usage))
         let patch = response.content
-        // 잘린 응답 방어: 새 입력이 있는데 바뀐 게 하나도 없으면 실패로 본다
-        if patch.changes.isEmpty && patch.mood.isEmpty && patch.songTitle.isEmpty && patch.weather == .none {
-            throw DayParserError.emptyResult
-        }
+        // 바뀐 블록이 없어도 정상일 수 있다: 기존 일에 감상만 덧붙인 입력 등 (실측 2026-10-22,
+        // 이걸 실패로 보면 다시 시도해도 매번 같은 결과라 정리가 영영 안 끝났다). 잘린 · 빈 응답은 아래에서 거른다.
         // 스스로 센 개수의 절반도 못 내면 중간에 멈춘 것으로 본다 (실측: ±1은 흔해서 허용)
         if patch.changes.count * 2 < patch.changeCount {
             throw DayParserError.incomplete

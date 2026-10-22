@@ -79,6 +79,7 @@ struct EvalTests {
     @MainActor
     static func runOne(_ job: Job) async -> EvalResult {
         var result = EvalResult(sample: job.sample.id, model: job.model, prompt: job.prompt, run: job.run)
+        var lastRaw = TextBox()
         do {
             let container = try ModelContainer(
                 for: DayEntry.self, Block.self, Trip.self,
@@ -89,8 +90,9 @@ struct EvalTests {
 
             var parser = ClaudeDayParser(auth: .apiKey(Secrets.anthropicAPIKey ?? ""))
             parser.model = job.model == "haiku" ? ClaudeDayParser.haiku : ClaudeDayParser.sonnet
-            parser.instructions = job.prompt == "v2" ? EvalPrompts.v2 : DayContext.instructions
+            parser.instructions = job.prompt == "v2" ? EvalPrompts.v2 : job.prompt == "v1alpha" ? EvalPrompts.v1alpha : DayContext.instructions
             let rawBox = TextBox(), usageBox = TextBox()
+            lastRaw = rawBox
             parser.onRawResponse = { rawBox.value = $0 }
             parser.onUsage = { usageBox.value = $0 }
             // 속도 실험 설정: medium = 추론 강도 medium, compact = 한 줄 형식
@@ -136,7 +138,7 @@ struct EvalTests {
                                  + ["── RAW", raw]).joined(separator: "\n")
         } catch {
             result.error = String(describing: error)
-            result.transcript = "실패: \(error)"
+            result.transcript = "실패: \(error)\n── 마지막 RAW\n\(lastRaw.value)"
         }
         return result
     }

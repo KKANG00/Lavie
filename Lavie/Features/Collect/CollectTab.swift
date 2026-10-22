@@ -271,7 +271,7 @@ private struct CollectCalendar: View {
     }
 }
 
-/// 그날의 색으로 채운 달력 칸: 날짜 · 특별한 날 이모지 · 여행 띠
+/// 그날의 색으로 채운 달력 칸: 날짜 · 기분 · 특별한 날 이모지 · 여행 띠
 private struct ColorDayCell: View {
     let date: Date
     let entry: DayEntry?
@@ -286,6 +286,12 @@ private struct ColorDayCell: View {
                 .foregroundStyle(date.isToday ? Theme.accent : (entry == nil ? Theme.muted : Theme.ink))
                 .padding(.leading, 7)
                 .padding(.top, 6)
+            Spacer(minLength: 0)
+            // 그날의 기분
+            Text(entry?.mood?.emoji ?? " ")
+                .font(.system(size: 18))
+                .frame(maxWidth: .infinity, minHeight: 22)
+                .accessibilityHidden(true)
             Spacer(minLength: 0)
             tripBand
         }
@@ -336,7 +342,7 @@ private struct ColorDayCell: View {
     }
 }
 
-/// 달력 아래 하루 목록 한 줄: 그날의 색 원(날짜 · 요일) + 요약 + 장소 + 기분
+/// 달력 아래 하루 목록 한 줄: 그날의 색 원(날짜 · 요일) + 요약(두 줄까지) + 장소
 private struct DayListRow: View {
     let entry: DayEntry
     var isSelected = false
@@ -363,7 +369,9 @@ private struct DayListRow: View {
                 Text(title)
                     .font(LVFont.sans(14, .semibold))
                     .foregroundStyle(Theme.ink)
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !detail.isEmpty {
                     Text(detail)
                         .font(LVFont.sans(12))
@@ -371,10 +379,7 @@ private struct DayListRow: View {
                         .lineLimit(1)
                 }
             }
-            Spacer(minLength: 4)
-            if let mood = entry.mood?.emoji {
-                Text(mood).font(.system(size: 20))
-            }
+            Spacer(minLength: 0)
         }
         .padding(.vertical, 10)
         .padding(.horizontal, isSelected ? 8 : 0)

@@ -79,7 +79,7 @@ extension Slot {
 }
 
 /// 본문 IBM Plex Sans KR, 시간 · 태그 IBM Plex Mono.
-/// 폰트 파일이 번들에 없으면 시스템 폰트로 대체한다.
+/// 폰트 파일은 Design/Fonts(OFL), Config/Info.plist의 UIAppFonts로 등록. 못 찾으면 시스템 폰트로 대체한다.
 enum LVFont {
     static func sans(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         let name = "IBMPlexSansKR-\(suffix(weight))"
