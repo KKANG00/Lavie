@@ -89,15 +89,21 @@ struct DaySummaryCard: View {
                 emoji: entry.weather?.condition.emoji ?? "🌤️",
                 dimmed: entry.weather == nil,
                 caption: weatherCaption,
-                value: weatherTitle
+                value: weatherTitle,
+                quiet: weatherWaitsForConnection
             )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("날씨 \(weatherTitle), 바꾸기")
     }
 
+    /// 오프라인이라 아직 못 채운 날씨
+    private var weatherWaitsForConnection: Bool {
+        entry.weather == nil && WeatherFill.isEnabled && !NetworkMonitor.shared.isOnline
+    }
+
     private var weatherTitle: String {
-        guard let weather = entry.weather else { return "탭해서 고르기" }
+        guard let weather = entry.weather else { return weatherWaitsForConnection ? "연결되면 채워요" : "탭해서 고르기" }
         var text = weather.condition.label
         if let high = weather.tempHigh, let low = weather.tempLow {
             text += " \(Int(high))°/\(Int(low))°"
@@ -157,7 +163,8 @@ struct DaySummaryCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel(entry.song.map { "오늘의 음악 \($0.displayText), 바꾸기" } ?? "오늘의 음악 추가")
         .task(id: "\(entry.song?.title ?? "")|\(entry.colorHex ?? "")") { await DayColor.fillIfNeeded(entry) }
-        .task(id: entry.date) {
+        // 다시 연결되면 못 채운 날씨를 다시 채운다
+        .task(id: "\(entry.date)|\(NetworkMonitor.shared.isOnline)") {
             await WeatherFill.fillIfNeeded(entry)
             weatherLegalURL = await WeatherFill.legalURL()
         }
@@ -248,6 +255,8 @@ private struct SummaryCell: View {
     var dimmed = false
     let caption: String
     let value: String
+    /// 값이 아직 없다는 안내 (흐리게)
+    var quiet = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -260,8 +269,8 @@ private struct SummaryCell: View {
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
                 Text(value)
-                    .font(LVFont.sans(14, .semibold))
-                    .foregroundStyle(Theme.ink)
+                    .font(LVFont.sans(14, quiet ? .medium : .semibold))
+                    .foregroundStyle(quiet ? Theme.muted : Theme.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }

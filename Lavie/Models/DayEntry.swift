@@ -26,8 +26,14 @@ final class DayEntry {
     var colorIsUser: Bool?
     /// 정리 중이거나 정리에 실패한 원문. 성공하면 nil (앱이 꺼져도 다시 시도할 수 있게 저장)
     var pendingInput: String?
-    /// 마지막 정리 실패 메시지
+    /// 마지막 정리 실패 메시지 (있으면 실패한 상태)
     var organizeError: String?
+    /// 실패 원인 코드 (OrganizeFailure.rawValue). nil이면 원인 모름 · 예전 기록
+    var organizeFailure: String?
+    /// 오프라인이라 정리를 미뤄 둔 원문이면 true. 연결되면 알아서 정리한다
+    var awaitingConnection: Bool?
+    /// 정리 대신 직접 칸에 넣기로 한 원문. 다 넣을 때까지 하루 보기에 남겨 둔다
+    var manualNote: String?
     var inputs: [RawInput]
     @Relationship(deleteRule: .cascade, inverse: \Block.day)
     var blocks: [Block]
@@ -52,6 +58,10 @@ final class DayEntry {
     }
 
     var isSpecial: Bool { special != nil }
+
+    /// 정리에 실패했는지 (원인은 failure)
+    var organizeFailed: Bool { organizeError != nil || organizeFailure != nil }
+    var failure: OrganizeFailure? { organizeFailure.flatMap(OrganizeFailure.init) }
 
     func setColor(_ hex: String?, byUser: Bool) {
         colorHex = hex
@@ -109,6 +119,9 @@ final class DayEntry {
         colorIsUser = nil
         pendingInput = nil
         organizeError = nil
+        organizeFailure = nil
+        awaitingConnection = nil
+        manualNote = nil
         touch()
     }
 }

@@ -87,6 +87,12 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVOpenTrip YES` | 첫 여행 상세를 연다 |
 | `-LVSkipOnboarding YES` | 온보딩을 건너뛴다 (개발 빌드는 실행할 때마다 온보딩이 뜬다) |
 | `-LVShowTips YES` | 팁(TipKit)을 조건과 상관없이 모두 띄운다 |
+| `-LVSeedRecord first` / `append` | 보고 있는 날에 지어낸 글을 기록하고 정리한다 (`append`는 시안의 하루에 더 기록하기). 실행마다 한 번 |
+| `-LVForceFailure 원인` | 정리를 보내지 않고 실패시킨다: `slow` · `incomplete` · `unavailable` · `verification` · `generic` · `offline` |
+| `-LVOffline YES` | 계속 오프라인으로 본다 |
+| `-LVOfflineFor N` | N초 동안 오프라인으로 보다가 다시 연결 (자동 정리 · 알림 확인용) |
+| `-LVMockParser YES` | API를 부르지 않고 가짜 정리 결과를 쓴다 |
+| `-LVRecordText "…"` | 기록하기 화면 입력창을 채워 연다 |
 
 시뮬레이터 앱은 처음 실행할 때 예시 데이터를 넣는다.
 

@@ -105,6 +105,8 @@ struct DayScreen: View {
     @Query(sort: \Trip.startDate) private var trips: [Trip]
 
     @State private var showRecord = false
+    /// 기록 화면을 "글 고치고 다시 정리"로 여는지
+    @State private var revisingRecord = false
     @State private var editTarget: BlockEditTarget?
     @State private var showMoodPicker = false
     @State private var showSongEditor = false
@@ -115,7 +117,6 @@ struct DayScreen: View {
     @State private var showWipeConfirm = false
     private let firstRecordTip = FirstRecordTip()
     @State private var collapsed: Set<Slot> = []
-    @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
 
     init(date: Date, showsTripLink: Bool = true, isPaged: Bool = false) {
         self.date = date.startOfDay
@@ -139,6 +140,10 @@ struct DayScreen: View {
         .onAppear {
             // 시뮬레이터 확인용: -LVRecord YES
             if UserDefaults.standard.bool(forKey: "LVRecord"), isPaged, date == router.selectedDate { showRecord = true }
+            // 시뮬레이터 확인용: -LVSeedRecord first|append → 그날에 지어낸 글을 기록하고 정리한다
+            if isPaged, date == router.selectedDate, let seed = UserDefaults.standard.string(forKey: "LVSeedRecord") {
+                SampleData.seedRecordOnce(date, append: seed == "append", in: modelContext)
+            }
         }
         #endif
         .confirmationDialog("이날 기록을 지울까요?", isPresented: $showWipeConfirm, titleVisibility: .visible) {
@@ -148,7 +153,7 @@ struct DayScreen: View {
             Text("쓴 글 · 블록 · 하루요약 · 기분 · 음악 · 날씨가 모두 지워지고 되돌릴 수 없어요. 사진첩의 사진은 그대로예요.")
         }
         .fullScreenCover(isPresented: $showRecord) {
-            RecordScreen(date: date)
+            RecordScreen(date: date, revising: revisingRecord)
         }
         .sheet(item: $editTarget) { target in
             BlockEditSheet(target: target, date: date)
@@ -190,7 +195,7 @@ struct DayScreen: View {
             Spread {
                 SpreadPage(scrollsToTopOn: pageResetKey) {
                     header
-                    OrganizingBanner(entry: entry)
+                    OrganizingBanner(entry: entry, onRevise: revise)
                     DaySummaryCard(entry: entry, showsTips: !isPaged || date == router.selectedDate, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
                     if trip != nil { routeCard(entry) }
                     DayPhotosSection(entry: entry)
@@ -204,7 +209,7 @@ struct DayScreen: View {
         } else {
             SpreadPage(scrollsToTopOn: pageResetKey) {
                 header
-                if let entry { OrganizingBanner(entry: entry) }
+                if let entry { OrganizingBanner(entry: entry, onRevise: revise) }
                 if let entry, !entry.blocks.isEmpty {
                     DaySummaryCard(entry: entry, showsTips: !isPaged || date == router.selectedDate, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
                     // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
@@ -212,11 +217,19 @@ struct DayScreen: View {
                     slotSections(entry)
                     DayPhotosSection(entry: entry)
                         .padding(.top, 8)
+                } else if let entry, entry.pendingInput == nil, entry.manualNote != nil {
+                    // 직접 칸에 넣기로 한 날: 빈 칸의 + 로 넣는다
+                    slotSections(entry)
                 } else if entry?.pendingInput == nil {
                     emptyDay
-                } else if let entry, consent != .accepted, !DayOrganizer.shared.isRunning(entry) {
-                    // 정리하지 않고 쓴 글만 있는 날
-                    PendingSlotRows()
+                } else if let entry {
+                    // 정리 전 · 실패 · 연결 기다림: 칸 이름만. 다시 연결돼 정리 중이면 채워질 자리를 보여 준다
+                    let organizer = DayOrganizer.shared
+                    if !organizer.isRunning(entry) {
+                        PendingSlotRows()
+                    } else if organizer.isResumed(entry) {
+                        PendingSlotRows(loading: true)
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
@@ -333,6 +346,7 @@ struct DayScreen: View {
         return HStack(spacing: 10) {
             Button {
                 firstRecordTip.invalidate(reason: .actionPerformed)
+                revisingRecord = false
                 showRecord = true
             } label: {
                 Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "square.and.pencil")
@@ -404,6 +418,12 @@ struct DayScreen: View {
         #endif
     }
 
+    /// 글 고치고 다시 정리: 정리 못 한 원문으로 기록 화면을 연다
+    private func revise() {
+        revisingRecord = true
+        showRecord = true
+    }
+
     /// 다시 기록하기: 그날 기록을 모두 지우고 빈 날 화면으로 둔다
     private func wipeDay() {
         guard let entry else { return }
@@ -411,7 +431,7 @@ struct DayScreen: View {
     }
 
     private var isCurrentEmptyDay: Bool {
-        (!isPaged || date == router.selectedDate) && (entry?.blocks.isEmpty ?? true) && entry?.pendingInput == nil
+        (!isPaged || date == router.selectedDate) && (entry?.blocks.isEmpty ?? true) && entry?.pendingInput == nil && entry?.manualNote == nil
     }
 
     private func toggle(_ slot: Slot) {

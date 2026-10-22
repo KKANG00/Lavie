@@ -70,6 +70,10 @@ struct AppShell: View {
 
 struct RootView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    private var network: NetworkMonitor { .shared }
+    private var organizer: DayOrganizer { .shared }
 
     var body: some View {
         @Bindable var router = router
@@ -85,6 +89,42 @@ struct RootView: View {
             }
         }
         .tint(Theme.ink)
+        // 오프라인이라 미뤄 둔 정리: 다시 연결될 때 · 앱 실행 · 복귀 때 알아서 정리한다
+        .onChange(of: network.isOnline) { _, online in
+            if online { organizer.resumeWaiting(in: modelContext) }
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { organizer.resumeWaiting(in: modelContext) }
+        }
+        .overlay(alignment: .top) {
+            if let toast = organizer.toast {
+                ToastView(text: toast)
+                    .padding(.top, 4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .task(id: toast) {
+                        try? await Task.sleep(for: .seconds(2.5))
+                        withAnimation(.snappy) { organizer.toast = nil }
+                    }
+            }
+        }
+        .animation(.snappy, value: organizer.toast)
+    }
+}
+
+/// 잠깐 떠 있다 사라지는 알림 (디자인 OfflineA 4번)
+private struct ToastView: View {
+    let text: String
+
+    var body: some View {
+        Label(text, systemImage: "checkmark")
+            .font(LVFont.sans(14, .semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .frame(height: 40)
+            .background(Theme.ink, in: .capsule)
+            .shadow(color: Theme.ink.opacity(0.18), radius: 10, y: 8)
+            .accessibilityAddTraits(.isStaticText)
+            .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }
 

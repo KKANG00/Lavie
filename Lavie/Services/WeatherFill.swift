@@ -20,7 +20,8 @@ enum WeatherFill {
     }
 
     static func fillIfNeeded(_ entry: DayEntry) async {
-        guard isEnabled, entry.weather == nil, !entry.blocks.isEmpty,
+        // 오프라인이면 시도한 것으로 치지 않는다 (연결되면 다시 채운다)
+        guard isEnabled, entry.weather == nil, !entry.blocks.isEmpty, NetworkMonitor.shared.isOnline,
               entry.date <= Date.now, !attempted.contains(entry.date) else { return }
         attempted.insert(entry.date)
         guard let location = await location(for: entry) else { return }

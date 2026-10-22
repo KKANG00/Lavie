@@ -35,6 +35,8 @@ struct TranscriptEntity: Hashable {
 
 struct RecordScreen: View {
     let date: Date
+    /// 글 고치고 다시 정리: 정리 못 한 원문으로 채워 열고, 저장하면 원문을 바꿔 정리한다
+    var revising = false
 
     /// 글로 쓰기가 기본(왼쪽). 말하기는 오른쪽. 마지막에 쓴 방식을 기억한다
     enum Mode: String, CaseIterable {
@@ -68,8 +70,9 @@ struct RecordScreen: View {
     @State private var highlightTask: Task<Void, Never>?
 
 
-    init(date: Date) {
+    init(date: Date, revising: Bool = false) {
         self.date = date.startOfDay
+        self.revising = revising
         let day = date.startOfDay
         _entries = Query(filter: #Predicate<DayEntry> { $0.date == day })
     }
@@ -78,6 +81,8 @@ struct RecordScreen: View {
     private var isRecording: Bool { recorder.isRecording }
     private var isPreparing: Bool { if case .preparing = recorder.phase { true } else { false } }
     private var isAppending: Bool { !(entry?.blocks.isEmpty ?? true) }
+    /// 동의했는데 오프라인: 보내지 않고 저장만 했다가 연결되면 정리한다
+    private var waitsForConnection: Bool { OrganizeConsent.isAccepted && !NetworkMonitor.shared.isOnline }
 
     /// 지금 글에 나온 단어장 항목
     private var entities: [TranscriptEntity] {
@@ -107,6 +112,11 @@ struct RecordScreen: View {
             scheduleHighlight()
         }
         .task {
+            if revising, let pending = entry?.pendingInput { transcript = pending }
+            #if DEBUG
+            // 시뮬레이터 확인용: -LVRecordText "…" → 입력창을 채워 연다
+            if transcript.isEmpty, let text = UserDefaults.standard.string(forKey: "LVRecordText") { transcript = text }
+            #endif
             lexicon = EntityLexicon.load(from: modelContext)
             if mode == .text { editorFocused = true }
             calendar.load(for: date)
@@ -126,6 +136,7 @@ struct RecordScreen: View {
                 VStack(spacing: 16) {
                     topBar
                     modePicker
+                    offlineNotice
                     transcriptCard
                     if mode == .voice { recorderBar }
                     organizeButton
@@ -154,6 +165,7 @@ struct RecordScreen: View {
             VStack(spacing: 16) {
                 topBar
                 modePicker
+                offlineNotice
                 transcriptCard
                 calendarStrip
                 detectedChips
@@ -167,11 +179,42 @@ struct RecordScreen: View {
     }
 
     private var organizeButton: some View {
-        // 하루 정리에 동의하지 않았으면 보내지 않고 저장만 한다
-        Button(OrganizeConsent.isAccepted ? (isAppending ? "더해서 정리하기" : "하루 정리하기") : "저장하기", action: organize)
+        Button(organizeTitle, action: organize)
             .buttonStyle(PrimaryButtonStyle())
             .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording)
             .opacity(transcript.isEmpty || isRecording ? 0.4 : 1)
+    }
+
+    private var organizeTitle: String {
+        // 하루 정리에 동의하지 않았으면 보내지 않고 저장만 한다
+        guard OrganizeConsent.isAccepted else { return "저장하기" }
+        if waitsForConnection { return "저장하고 연결되면 정리하기" }
+        if revising { return "다시 정리하기" }
+        return isAppending ? "더해서 정리하기" : "하루 정리하기"
+    }
+
+    /// 오프라인 안내 (디자인 OfflineA 1번): 누르기 전에 알린다
+    @ViewBuilder
+    private var offlineNotice: some View {
+        if waitsForConnection {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "wifi.slash")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.ink2)
+                    .padding(.top, 2)
+                    .accessibilityHidden(true)
+                Text("지금은 인터넷에 연결돼 있지 않아요. 글은 바로 저장되고, 연결되면 알아서 정리할게요.")
+                    .font(LVFont.sans(13))
+                    .foregroundStyle(Theme.ink2)
+                    .lineSpacing(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.chip, in: .rect(cornerRadius: 12))
+            .accessibilityElement(children: .combine)
+        }
     }
 
     private var hasMemoryHints: Bool {
@@ -212,7 +255,7 @@ struct RecordScreen: View {
             }
             .accessibilityLabel("닫기")
             Spacer()
-            Text(date.koString(isAppending ? "M월 d일 더 기록하기" : "M월 d일 기록하기"))
+            Text(date.koString(revising ? "M월 d일 글 고치기" : isAppending ? "M월 d일 더 기록하기" : "M월 d일 기록하기"))
                 .font(LVFont.sans(15, .semibold))
             Spacer()
             Color.clear.frame(width: 44, height: 44)
@@ -531,12 +574,13 @@ struct RecordScreen: View {
             modelContext.insert(new)
             return new
         }()
-        DayOrganizer.shared.organize(
-            day,
-            text: text,
-            kind: mode == .voice ? .voice : .text,
-            audioDuration: mode == .voice ? elapsed : nil
-        )
+        let kind: InputKind = mode == .voice ? .voice : .text
+        let duration = mode == .voice ? elapsed : nil
+        if revising, day.pendingInput != nil {
+            DayOrganizer.shared.revise(day, text: text, kind: kind, audioDuration: duration)
+        } else {
+            DayOrganizer.shared.organize(day, text: text, kind: kind, audioDuration: duration)
+        }
         dismiss()
     }
 }

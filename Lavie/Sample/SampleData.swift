@@ -64,6 +64,25 @@ enum SampleData {
         day.touch()
     }
 
+    #if DEBUG
+    /// 시뮬레이터 확인용으로 기록할 지어낸 글
+    static let seedRecordText = "아침엔 동네 공원을 한 바퀴 걸었다. 점심은 회사 근처에서 비빔밥. 오후엔 문서 정리하고, 저녁엔 친구랑 떡볶이 먹고 일찍 들어왔다."
+    static let seedAppendText = "집에 와서 책 조금 읽고, 따뜻한 차 마시고 일찍 누웠다."
+    private static var didSeedRecord = false
+
+    /// 시뮬레이터 확인용 (-LVSeedRecord first|append): 그날을 비우고(append면 시안의 하루를 넣고) 글을 기록한다.
+    /// 정리 결과는 -LVForceFailure · -LVOffline 등으로 정한다. 실행마다 한 번만
+    static func seedRecordOnce(_ date: Date, append: Bool, in context: ModelContext) {
+        guard !didSeedRecord else { return }
+        didSeedRecord = true
+        fillTestDay(date, in: context)
+        let date = date.startOfDay
+        guard let day = (try? context.fetch(FetchDescriptor<DayEntry>(predicate: #Predicate { $0.date == date })))?.first else { return }
+        if !append { day.wipe(in: context) }
+        DayOrganizer.shared.organize(day, text: append ? seedAppendText : seedRecordText, kind: .text, audioDuration: nil)
+    }
+    #endif
+
     // MARK: - Seed
 
     static func seed(into context: ModelContext, today: Date = .now) {

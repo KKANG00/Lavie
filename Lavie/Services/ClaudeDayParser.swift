@@ -152,6 +152,8 @@ enum DayParsers {
     /// - Release에서 클라이언트 ID가 없으면 가짜 결과 대신 에러
     static func make() -> DayParser {
         #if DEBUG
+        // 시뮬레이터 확인용: -LVMockParser YES → API를 부르지 않고 가짜 결과
+        if UserDefaults.standard.bool(forKey: "LVMockParser") { return MockDayParser() }
         if let key = Secrets.anthropicAPIKey {
             return ClaudeDayParser(auth: .apiKey(key))
         }
