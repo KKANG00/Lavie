@@ -148,14 +148,19 @@ private extension ClaudeError {
 }
 
 enum DayParsers {
-    /// Debug: 키가 있으면 키로, 없으면 App Attest, 둘 다 없으면 가짜 파서
-    /// Release: App Attest만. 클라이언트 ID가 없으면 가짜 결과 대신 에러를 낸다.
+    /// API 키는 시뮬레이터 전용이다: Secrets.plist는 기기용 빌드(Debug 포함)와 Release에서 빠진다.
+    /// - 기기: App Attest (Debug · Release 모두)
+    /// - 시뮬레이터: 키가 있으면 키, 없으면 가짜 파서 (App Attest는 시뮬레이터에서 안 된다)
+    /// - Release에서 클라이언트 ID가 없으면 가짜 결과 대신 에러
     static func make() -> DayParser {
         #if DEBUG
         if let key = Secrets.anthropicAPIKey {
             return ClaudeDayParser(auth: .apiKey(key))
         }
         #endif
+        #if targetEnvironment(simulator)
+        return MockDayParser()
+        #else
         if let clientID = Secrets.anthropicClientID {
             return ClaudeDayParser(auth: .appAttest(clientID: clientID))
         }
@@ -163,6 +168,7 @@ enum DayParsers {
         return MockDayParser()
         #else
         return UnavailableDayParser()
+        #endif
         #endif
     }
 }
