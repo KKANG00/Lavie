@@ -317,40 +317,33 @@ struct DayScreen: View {
 
     private var bottomBar: some View {
         let hasContent = !(entry?.blocks.isEmpty ?? true)
-        return VStack(spacing: 6) {
-            HStack(spacing: 10) {
-                Button {
-                    showRecord = true
-                } label: {
-                    Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "square.and.pencil")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-                // 정리 중에 또 기록하면 두 정리가 같은 날에 겹친다
-                .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
-                .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
-
-                if hasContent {
-                    Menu {
-                        if trip == nil {
-                            Button("여행에 추가", systemImage: "suitcase") { showTripSheet = true }
-                        }
-                        Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
-                            .disabled(true)
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Theme.ink)
-                            .frame(width: 54, height: 54)
-                            .background(Theme.card, in: .circle)
-                            .overlay(Circle().stroke(Theme.border))
-                    }
-                    .accessibilityLabel("더 보기")
-                }
+        return HStack(spacing: 10) {
+            Button {
+                showRecord = true
+            } label: {
+                Label(hasContent ? "더 기록하기" : "기록하기", systemImage: "square.and.pencil")
             }
-            if !hasContent {
-                Text("글로 쓰기 · 말하기 모두 돼요")
-                    .font(LVFont.sans(12))
-                    .foregroundStyle(Theme.muted)
+            .buttonStyle(PrimaryButtonStyle())
+            // 정리 중에 또 기록하면 두 정리가 같은 날에 겹친다
+            .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
+            .opacity(entry.map { DayOrganizer.shared.isRunning($0) } ?? false ? 0.5 : 1)
+
+            if hasContent {
+                Menu {
+                    if trip == nil {
+                        Button("여행에 추가", systemImage: "suitcase") { showTripSheet = true }
+                    }
+                    Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
+                        .disabled(true)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 54, height: 54)
+                        .background(Theme.card, in: .circle)
+                        .overlay(Circle().stroke(Theme.border))
+                }
+                .accessibilityLabel("더 보기")
             }
         }
         .padding(.horizontal, 16)

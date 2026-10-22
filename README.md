@@ -1,0 +1,95 @@
+# 라비 (LaVie)
+
+쓰거나 말하면 하루가 시간대별로 정리되는 iOS 일기 앱. 기획은 [PRD.md](PRD.md).
+
+- SwiftUI · SwiftData, iOS 27, Xcode 27.1
+- 정리: [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels) 0.2.x로 Claude Sonnet 5.5 호출 (effort medium)
+- 날씨: WeatherKit, 음악 앨범아트: iTunes Search API, 받아쓰기: 기기 내 Speech
+- 기록은 기기에만 저장 (계정 없음)
+
+## 시작하기
+
+1. `Lavie.xcodeproj` 열기 → 팀 `QN943833XG`, 번들 ID `com.kkang.lavie.app`
+2. 시뮬레이터에서 정리를 쓰려면 API 키 파일을 만든다 (git에 안 올라감)
+
+   `Lavie/Config/Secrets.plist`
+   ```xml
+   <?xml version="1.0" encoding="UTF-8"?>
+   <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+   <plist version="1.0"><dict><key>ANTHROPIC_API_KEY</key><string>sk-ant-…</string></dict></plist>
+   ```
+
+### 인증 방식
+
+| 빌드 | 인증 |
+|---|---|
+| 시뮬레이터 | `Secrets.plist`의 API 키. 없으면 가짜 파서(MockDayParser) |
+| 실기기 (Debug · Release) | App Attest. 클라이언트 ID는 `Lavie/Services/Secrets.swift` |
+
+- `Secrets.plist`는 기기용 빌드(Debug 포함)와 Release에서 빠진다 (`EXCLUDED_SOURCE_FILE_NAMES`). 폰에 설치되는 앱에는 키가 없다.
+- App Attest는 시뮬레이터에서 동작하지 않는다. Anthropic 콘솔의 App integrations에 팀 ID + 번들 ID로 등록돼 있다.
+- 엔타이틀먼트: Debug `Config/Lavie.entitlements`(development), Release `Config/LavieRelease.entitlements`(production).
+
+### 기기에 설치
+
+```sh
+xcodebuild -project Lavie.xcodeproj -scheme Lavie -configuration Debug \
+  -destination "generic/platform=iOS" -allowProvisioningUpdates build
+xcrun devicectl device install app --device <기기 ID> <빌드된 Lavie.app>
+```
+
+## 구조
+
+```
+Lavie/
+  App/        앱 진입, 탭(RootView), 라우터
+  Models/     DayEntry · Block · Trip (SwiftData), 값 타입
+  Services/   정리(ClaudeDayParser · DayPatch · DayContext · DayOrganizer),
+              사진 · 캘린더 · 날씨 · 음악 · 받아쓰기, 하이라이트 단어장(EntityLexicon)
+  Features/   Day(하루) · Record(기록하기) · Collect(모아보기) · Trip(여행) · Settings
+  Design/     Theme · 공통 컴포넌트 · Duo 펼침(Spread) · 폰트(IBM Plex, OFL)
+Config/       엔타이틀먼트, Info.plist(폰트 등록)
+LavieTests/   단위 테스트, 실제 API 테스트(ClaudeParserTests), 품질 평가(Eval/)
+```
+
+## 정리(AI) 동작에서 주의할 점
+
+- 모델은 하루 전체가 아니라 **바뀐 것만**(DayPatch: add · update · remove) 돌려준다. 사용자가 고친 값은 덮어쓰지 않는다.
+- **`DayContext.instructions`의 예시는 키를 알파벳 순서 · 모든 필드로 쓴다.** 패키지가 스키마 키를 알파벳순으로 보내서 출력 순서가 그렇게 강제되는데, 예시 순서가 다르면 빈 응답이 잦다(첫 기록 약 30%). `DayPatch` · `BlockChange` 필드를 바꾸면 예시도 같이 맞출 것.
+- 빈 · 잘린 응답은 한 번 다시 시도한다(시도당 30초 제한).
+
+## 테스트
+
+```sh
+# 단위 테스트
+xcodebuild test -project Lavie.xcodeproj -scheme Lavie \
+  -destination "platform=iOS Simulator,name=iPhone 18 Pro" \
+  -only-testing:LavieTests/LavieTests -only-testing:LavieTests/EntityLexiconTests
+
+# 실제 API 테스트 (Secrets.plist 키가 있을 때만 실행)
+  … -only-testing:LavieTests/ClaudeParserTests
+
+# 품질 평가 (API 비용 발생, 샘플은 LavieTests/Eval/samples.json · git 제외)
+TEST_RUNNER_LAVIE_EVAL=1 TEST_RUNNER_LAVIE_EVAL_MODELS=sonnetMedium \
+TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
+  xcodebuild test … -only-testing:LavieTests/EvalTests
+# 결과: /tmp/claude-501/eval/results.jsonl, 실행별 원본 runs/
+```
+
+## 디버그 실행 옵션 (Debug 빌드)
+
+| 인자 | 동작 |
+|---|---|
+| `-LVDaysAgo N` | N일 전 날짜로 시작 |
+| `-LVRecord YES` | 기록하기 화면을 바로 연다 |
+| `-LVTab collect` / `trips` | 시작 탭 지정 |
+| `-LVCollectMode map` | 모아보기를 지도로 |
+| `-LVOpenTrip YES` | 첫 여행 상세를 연다 |
+
+시뮬레이터 앱은 처음 실행할 때 예시 데이터를 넣는다.
+
+## 원칙
+
+- 지난 하루를 **기록**하는 앱이다. 여행 · 일정을 미리 계획하는 기능은 넣지 않는다.
+- 화면 문구에 "AI"라고 쓰지 않는다 (추천, 하루요약).
+- 코드 · 테스트 · 주석에 실제 개인 기록을 쓰지 않는다. 예시는 지어낸 내용으로.
