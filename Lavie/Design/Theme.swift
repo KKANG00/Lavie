@@ -30,6 +30,10 @@ enum Theme {
     static let segment = Color(hex: 0xEFEEEA)
     static let accent = Color(hex: 0x2F6FAE)
     static let record = Color(hex: 0xB4532A)
+    /// 정리 상태 카드 색: 실패(우리 쪽) · 안내(입력 문제 · 오늘 정리 끝) · 연결 대기
+    static let noticeFail = Color(hex: 0xB4532A)
+    static let noticeWarn = Color(hex: 0x9A6A00)
+    static let noticeWait = Color(hex: 0x2A5D90)
     /// 꺼진 스위치 · 쪽 표시 점
     static let line = Color(hex: 0xD9D6CF)
 

@@ -86,14 +86,18 @@ private func metaLabel(_ label: String, time: String?) -> some View {
         .foregroundStyle(Theme.muted)
 }
 
-/// 정리 상태 카드의 흰 바탕
+/// 정리 상태 카드의 흰 바탕. tone을 주면 상태색 테두리(1.5pt)와 옅은 상태색 바탕으로 눈에 띄게 한다
 private extension View {
-    func statusCard(padding: EdgeInsets = EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) -> some View {
+    func statusCard(tone: Color? = nil, padding: EdgeInsets = EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16)) -> some View {
         self
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.card, in: .rect(cornerRadius: 18))
-            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
+            .background {
+                RoundedRectangle(cornerRadius: 18)
+                    .fill(Theme.card)
+                    .overlay(RoundedRectangle(cornerRadius: 18).fill((tone ?? .clear).opacity(0.05)))
+            }
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(tone?.opacity(0.55) ?? Theme.border, lineWidth: tone == nil ? 1 : 1.5))
     }
 }
 
@@ -108,20 +112,21 @@ private struct OrganizeFailureCard: View {
     /// 이미 정리된 블록이 있으면 더 기록하기에서 실패한 것
     private var isAppend: Bool { !entry.blocks.isEmpty }
     private var group: OrganizeFailure.Group { (entry.failure ?? .unknown).group }
+    private var tone: Color { group == .badInput ? Theme.noticeWarn : Theme.noticeFail }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: group == .badInput ? "text.magnifyingglass" : "arrow.clockwise")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(Theme.ink2)
+                Image(systemName: group == .badInput ? "text.magnifyingglass" : "exclamationmark")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(tone)
                     .frame(width: 30, height: 30)
-                    .background(Theme.chip, in: .circle)
+                    .background(tone.opacity(0.12), in: .circle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(group.title)
                         .font(LVFont.sans(16, .bold))
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(tone)
                     Text(group.message)
                         .font(LVFont.sans(13))
                         .foregroundStyle(Theme.ink2)
@@ -143,7 +148,7 @@ private struct OrganizeFailureCard: View {
                 }
             }
         }
-        .statusCard()
+        .statusCard(tone: tone)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("정리 상태")
     }
@@ -230,10 +235,10 @@ private struct OfflineRecordCard: View {
                 Text(reconnecting ? "다시 연결됐어요 · 정리하고 있어요" : "연결되면 정리할게요")
             }
             .font(LVFont.sans(13, .semibold))
-            .foregroundStyle(reconnecting ? Slot.morning.ink : Theme.ink2)
+            .foregroundStyle(Theme.noticeWait)
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(reconnecting ? Slot.morning.tint : Theme.chip, in: .capsule)
+            .background(Theme.noticeWait.opacity(0.1), in: .capsule)
             .accessibilityAddTraits(.updatesFrequently)
             Text(text)
                 .font(LVFont.sans(15))
@@ -245,7 +250,7 @@ private struct OfflineRecordCard: View {
                 metaLabel("저장됨", time: savedTime(entry))
             }
         }
-        .statusCard(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+        .statusCard(tone: Theme.noticeWait, padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(entry.date.isToday ? "오늘 쓴 글" : "이날 쓴 글")
     }
@@ -263,10 +268,10 @@ private struct QuotaRecordCard: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    QuotaDots(used: OrganizeQuota.dailyLimit)
+                    QuotaDots(used: OrganizeQuota.dailyLimit, color: Theme.noticeWarn)
                     Text("오늘 정리는 여기까지예요")
                         .font(LVFont.sans(16, .bold))
-                        .foregroundStyle(Theme.ink)
+                        .foregroundStyle(Theme.noticeWarn)
                 }
                 Text(isAppend ? "더 쓴 글은 저장했어요." : "쓴 글은 저장했어요.")
                     .font(LVFont.sans(13))
@@ -302,7 +307,7 @@ private struct QuotaRecordCard: View {
                 .font(LVFont.sans(12))
                 .foregroundStyle(Theme.muted)
         }
-        .statusCard()
+        .statusCard(tone: Theme.noticeWarn)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("정리 상태")
     }

@@ -641,12 +641,13 @@ struct RecordScreen: View {
 /// 오늘 정리 횟수 점 (쓴 만큼 진하게)
 struct QuotaDots: View {
     let used: Int
+    var color: Color = Theme.ink
 
     var body: some View {
         HStack(spacing: 3) {
             ForEach(0..<OrganizeQuota.dailyLimit, id: \.self) { i in
                 Circle()
-                    .fill(i < used ? Theme.ink : Theme.line)
+                    .fill(i < used ? color : Theme.line)
                     .frame(width: 8, height: 8)
             }
         }
