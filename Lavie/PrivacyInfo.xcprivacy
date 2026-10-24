@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyLists-1.0.dtd">
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- 추적 없음 · 광고 없음 · 분석 SDK 없음 -->
 	<key>NSPrivacyTracking</key>
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
+	<!-- 필수 사유 API: 앱 코드는 UserDefaults만 쓴다(설정 · 동의 · 정리 횟수, 이 앱만 읽고 씀 → CA92.1).
+	     파일 시각 · 부팅 시각 · 디스크 용량 · 키보드 API는 앱과 ClaudeForFoundationModels 0.2.3 모두 쓰지 않는다(2026-10-25 확인).
+	     SwiftData · CloudKit · TipKit 등 Apple 프레임워크 내부 사용은 신고 대상이 아니다. -->
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>
@@ -17,7 +21,11 @@
 			</array>
 		</dict>
 	</array>
-	<!-- 하루 정리 시 원문(+ 사진 시각 · 대략 위치 요약)을 Anthropic으로 보낸다. 계정 없음 → 사용자와 연결되지 않음 -->
+	<!-- docs/privacy/app-store-privacy-answers.md와 맞춘다.
+	     - 기타 사용자 콘텐츠: 하루 정리 때 글 · 정리된 칸 요약(장소 · 음식 · 사람 이름 포함)을 Anthropic으로 보낸다 (API 기록 보관 최대 30일)
+	     - 대략적 위치: 사진 위치를 소수 둘째 자리(약 1km)로 묶어 함께 보낸다 (Apple 기준 셋째 자리 미만 = 대략)
+	     - 기기 ID: App Attest로 설치마다 만든 키를 Anthropic이 인증에 쓰고 보관한다 (보수적으로 신고)
+	     계정이 없고 개발자가 신원과 잇지 않으므로 모두 "연결되지 않음". iCloud(CloudKit) · WeatherKit · MapKit · Apple Music은 Apple 수집이라 제외 -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
@@ -35,6 +43,18 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeCoarseLocation</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeDeviceID</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

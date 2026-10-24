@@ -14,3 +14,9 @@ namespace_id = "1001"
   [ratelimits.simple]
   limit = 30
   period = 60
+
+# 요청 로그를 남기지 않는다 (개인정보처리방침: 중계 서버는 검색어를 저장하지 않음).
+# Workers Logs는 새 Worker에서 기본으로 켜지고, 켜져 있으면 요청 URL(= 장소 검색어)이 3~7일 남는다.
+# 배포 뒤 대시보드 › Workers › lavie-search › Settings › Observability가 꺼져 있는지 확인할 것
+[observability]
+enabled = false

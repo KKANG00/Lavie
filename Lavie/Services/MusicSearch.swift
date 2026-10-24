@@ -111,7 +111,7 @@ enum MusicSearch {
             URLQueryItem(name: "entity", value: "song"),
             URLQueryItem(name: "limit", value: "5"),
         ]
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
+        let (data, _) = try await URLSession.noStore.data(from: components.url!)
         return try JSONDecoder().decode(ITunesResponse.self, from: data).results.compactMap { item in
             guard let title = item.trackName else { return nil }
             return SongResult(

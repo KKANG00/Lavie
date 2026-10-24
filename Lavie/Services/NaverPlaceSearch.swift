@@ -9,6 +9,20 @@
 
 import Foundation
 
+extension URLSession {
+    /// 검색어(장소 이름 · 노래 제목)가 든 요청용: 디스크 캐시 · 쿠키를 남기지 않는다.
+    /// 기본 세션은 GET 응답을 Library/Caches의 Cache.db에 URL째 저장해서, 기록에서 나온 장소 · 노래 이름이 기기에 따로 남는다.
+    /// 캐시가 없어도 동작은 같다(검색은 매번 새로 한다)
+    nonisolated static let noStore: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        return URLSession(configuration: configuration)
+    }()
+}
+
 /// 중계 서버 설정. 예시: Config/Relay.example.plist
 nonisolated enum RelayConfig {
     private static let values: [String: Any] = {
@@ -31,7 +45,7 @@ nonisolated enum RelayConfig {
 struct NaverPlaceSearch: PlaceSearching {
     let baseURL: URL
     let appToken: String
-    var session: URLSession = .shared
+    var session: URLSession = .noStore
 
     private struct Response: Decodable {
         struct Item: Decodable {

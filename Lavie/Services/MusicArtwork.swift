@@ -31,7 +31,7 @@ nonisolated enum MusicArtwork {
             URLQueryItem(name: "entity", value: "song"),
             URLQueryItem(name: "limit", value: "1"),
         ]
-        let (data, _) = try await URLSession.shared.data(from: components.url!)
+        let (data, _) = try await URLSession.noStore.data(from: components.url!)
         guard let item = try JSONDecoder().decode(Response.self, from: data).results.first,
               let small = item.artworkUrl100,
               let url = URL(string: small.replacingOccurrences(of: "100x100bb", with: "600x600bb"))
