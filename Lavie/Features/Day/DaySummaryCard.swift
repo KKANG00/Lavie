@@ -336,28 +336,23 @@ struct MoodPickerSheet: View {
 struct SongEditSheet: View {
     @Bindable var entry: DayEntry
     @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var artist = ""
+    @State private var query = ""
     @State private var results: [SongResult] = []
     @State private var isSearching = false
     @State private var searchFailed = false
 
-    /// 검색어: 제목 + 가수
-    private var query: String {
-        [title, artist].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
-    }
+    private var trimmedQuery: String { query.trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("노래 제목", text: $title)
-                    TextField("가수 (선택)", text: $artist)
+                    TextField("노래 제목이나 가수", text: $query)
                 } footer: {
-                    Text("치는 대로 찾아요. 목록에 없으면 그대로 저장하면 돼요.")
+                    Text("치는 대로 찾아요. 목록에서 고르면 제목 · 가수가 함께 들어가요. 없으면 쓴 그대로 저장돼요.")
                 }
 
-                if !query.isEmpty {
+                if !trimmedQuery.isEmpty {
                     Section {
                         if results.isEmpty {
                             HStack {
@@ -375,6 +370,7 @@ struct SongEditSheet: View {
                     } header: {
                         Text("검색 결과")
                     }
+
                 }
 
                 if entry.song != nil {
@@ -396,18 +392,18 @@ struct SongEditSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("저장", action: save)
-                        .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(trimmedQuery.isEmpty)
                 }
             }
             // 입력이 0.3초 멈추면 검색한다. 새로 치면 이전 검색은 취소된다
-            .task(id: query) {
-                guard !query.isEmpty else { results = []; return }
+            .task(id: trimmedQuery) {
+                guard !trimmedQuery.isEmpty else { results = []; return }
                 try? await Task.sleep(for: .milliseconds(300))
                 guard !Task.isCancelled else { return }
                 isSearching = true
                 defer { isSearching = false }
                 do {
-                    let found = try await MusicSearch.search(query)
+                    let found = try await MusicSearch.search(trimmedQuery)
                     guard !Task.isCancelled else { return }
                     results = found
                     searchFailed = false
@@ -419,8 +415,7 @@ struct SongEditSheet: View {
             }
         }
         .onAppear {
-            title = entry.song?.title ?? ""
-            artist = entry.song?.artist ?? ""
+            query = entry.song?.title ?? ""
         }
     }
 
@@ -440,14 +435,10 @@ struct SongEditSheet: View {
         dismiss()
     }
 
+    /// 목록에서 고르지 않고 저장: 쓴 그대로 제목으로 (가수 없음, 앨범아트는 나중에 찾는다)
     private func save() {
-        let cleanArtist = artist.trimmingCharacters(in: .whitespaces)
         if entry.colorIsUser != true { entry.colorHex = nil } // 새 노래 앨범아트로 다시 계산
-        entry.song = Song(
-            title: title.trimmingCharacters(in: .whitespaces),
-            artist: cleanArtist.isEmpty ? nil : cleanArtist,
-            source: .user
-        )
+        entry.song = Song(title: trimmedQuery, artist: nil, source: .user)
         entry.touch()
         dismiss()
     }

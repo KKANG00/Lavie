@@ -45,18 +45,49 @@ enum MusicSearch {
         }
     }
 
+    private struct CatalogResponse: Decodable {
+        struct Results: Decodable {
+            struct Songs: Decodable { let data: [Item] }
+            let songs: Songs?
+        }
+        struct Item: Decodable {
+            struct Attributes: Decodable {
+                struct Artwork: Decodable { let url: String }
+                let name: String
+                let artistName: String
+                let artwork: Artwork?
+                let url: URL?
+            }
+            let id: String
+            let attributes: Attributes
+        }
+        let results: Results
+    }
+
+    /// 카탈로그 검색. MusicCatalogSearchRequest는 언어를 고를 수 없어 한국 스토어에서도 영어 제목이 와서
+    /// (실측 2026-10-24 "밤편지" → "Through the Night") API를 직접 불러 한국어(l=ko-KR)로 받는다. 토큰은 MusicKit이 붙인다
     private static func catalog(_ term: String) async throws -> [SongResult] {
-        var request = MusicCatalogSearchRequest(term: term, types: [MusicKit.Song.self])
-        request.limit = 15
-        let response = try await request.response()
-        return response.songs.map { song in
-            SongResult(
-                id: song.id.rawValue,
-                title: song.title,
-                artist: song.artistName,
-                artworkURL: song.artwork?.url(width: 600, height: 600),
-                trackURL: song.url,
-                appleMusicID: song.id.rawValue
+        let storefront = (try? await MusicDataRequest.currentCountryCode) ?? "kr"
+        var components = URLComponents(string: "https://api.music.apple.com/v1/catalog/\(storefront)/search")!
+        components.queryItems = [
+            URLQueryItem(name: "term", value: term),
+            URLQueryItem(name: "types", value: "songs"),
+            URLQueryItem(name: "limit", value: "15"),
+            URLQueryItem(name: "l", value: "ko-KR"),
+        ]
+        let response = try await MusicDataRequest(urlRequest: URLRequest(url: components.url!)).response()
+        let items = try JSONDecoder().decode(CatalogResponse.self, from: response.data).results.songs?.data ?? []
+        return items.map { item in
+            let artwork = item.attributes.artwork.map {
+                $0.url.replacingOccurrences(of: "{w}", with: "600").replacingOccurrences(of: "{h}", with: "600")
+            }
+            return SongResult(
+                id: item.id,
+                title: item.attributes.name,
+                artist: item.attributes.artistName,
+                artworkURL: artwork.flatMap(URL.init(string:)),
+                trackURL: item.attributes.url,
+                appleMusicID: item.id
             )
         }
     }
