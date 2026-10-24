@@ -54,23 +54,20 @@ struct TripDetailScreen: View {
     // MARK: - Layout
 
     /// 접힘: 한 줄. 펼침: 왼쪽 페이지(지도 고정 · 통계) + 오른쪽 페이지(날짜별 카드 · 사진)
-    /// 펼친 화면에서는 오른쪽에서 보고 있는 날의 경로가 왼쪽 지도에서 강조된다
+    /// 세로로 세워 들면 위(요약 · 지도 · 통계) + 아래(날짜별 카드 · 사진)
+    /// 펼친 화면에서는 오른쪽 · 아래에서 보고 있는 날의 경로가 지도에서 강조된다
     @ViewBuilder
     private var layout: some View {
         if isSpread {
-            Spread {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
-                    if !stops.isEmpty {
-                        spreadMap
-                    } else {
-                        Spacer()
-                    }
-                    UnconfirmedPlacesButton(blocks: unconfirmed)
-                    if !entries.isEmpty { stats }
+            SpreadSplit(leftFraction: 0.45, topFraction: 0.45) {
+                // 높은 쪽(왼쪽)은 위아래로, 낮은 쪽(세로로 세운 위)은 요약 · 지도를 나란히
+                ViewThatFits(in: .vertical) {
+                    summaryPage
+                    summaryRow
+                    ScrollView { summaryRow }
+                        .scrollIndicators(.hidden)
                 }
-                .padding(16)
-            } right: {
+            } second: {
                 SpreadPage(spacing: 20) {
                     dayCards
                     photos
@@ -93,6 +90,35 @@ struct TripDetailScreen: View {
                 .padding(16)
             }
         }
+    }
+
+    /// 펼친 화면의 요약 페이지: 지도가 남은 높이를 다 쓴다
+    private var summaryPage: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            if !stops.isEmpty {
+                spreadMap.frame(minHeight: 160)
+            } else {
+                Spacer(minLength: 0)
+            }
+            UnconfirmedPlacesButton(blocks: unconfirmed)
+            if !entries.isEmpty { stats }
+        }
+        .padding(16)
+    }
+
+    /// 세로로 세운 위 페이지: 왼쪽에 제목 · 통계, 오른쪽에 지도
+    private var summaryRow: some View {
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                UnconfirmedPlacesButton(blocks: unconfirmed)
+                if !entries.isEmpty { stats }
+            }
+            .frame(width: 300, alignment: .leading)
+            if !stops.isEmpty { spreadMap }
+        }
+        .padding(16)
     }
 
     /// 펼친 화면의 고정 지도: 남은 높이를 다 쓴다
@@ -118,7 +144,7 @@ struct TripDetailScreen: View {
             .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
     }
 
-    /// 오른쪽 페이지에서 보이는 날짜 카드 중 가장 위 = 보고 있는 날
+    /// 오른쪽(세로면 아래) 페이지에서 보이는 날짜 카드 중 가장 위 = 보고 있는 날
     private var focusedDay: Int? {
         guard isSpread, visibleDays.count < trip.dayCount else { return nil }
         return visibleDays.min()

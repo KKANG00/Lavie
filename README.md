@@ -118,6 +118,7 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVStripPlaces YES` | 모든 장소 좌표를 지운다 (사진 위치 · 지도 검색으로 다시 채우고, 확인 안 된 장소 · 확인 시트를 본다) |
 | `-LVShareCard A` / `C` / `all` | 보고 있는 날의 공유 편집을 열고, 카드 PNG(기본 · `-names` 이름 보이기 · `-nosong` 음악 빼기)를 `/tmp/claude-501/share-out/`에 쓴다. `-LVShareSize story` / `feed`로 크기 하나만 |
 | `-LVHinge book` / `tabletop` / `open` | Duo 경첩 자세를 흉내 낸다 (시뮬레이터는 경첩을 바꿀 수 없다). `book`: 접는 선을 화면 가운데 세로로 보고 펼친 두 페이지를 맞춘다 · `tabletop`: 가로 선으로 보고 위 내용 / 아래 조작 (하루 탭 · 기록하기) · `open`: 다 펼침(지금 그대로). 방향은 화면 모양과 상관없이 고정 |
+| `-LVForceTall YES` / `NO` | Duo 펼침 화면의 모아보기 · 여행 상세를 창 모양과 상관없이 위 · 아래(`YES`) / 왼쪽 · 오른쪽(`NO`)으로 나눈다 (시뮬레이터는 CLI로 돌릴 수 없다). 반쯤 접은 자세(`-LVHinge`)가 있으면 그쪽이 우선 |
 
 시뮬레이터 앱은 처음 실행할 때(온보딩을 마칠 때) 예시 데이터를 넣는다. 폰에는 넣지 않는다.
 

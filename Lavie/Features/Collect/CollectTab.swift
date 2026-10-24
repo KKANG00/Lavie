@@ -5,6 +5,7 @@
 //  모아보기: [달력 | 지도] + 필터(전체 · 특별한 날 · 여행).
 //  달력은 그날의 색으로 칸을 채우고 아래에 이번 달 하루 목록을 붙인다. 지도는 좌표가 있는 날을 그날의 색 핀으로 보여준다.
 //  펼친 화면(Duo)에서는 왼쪽에 달력 · 지도, 오른쪽에 고른 날의 하루 보기를 띄운다(탭 이동 없음).
+//  세로로 세워 들면 위에 달력 · 지도, 아래에 하루 보기.
 //
 
 import MapKit
@@ -54,9 +55,9 @@ struct CollectTab: View {
         NavigationStack {
             Group {
                 if isSpread {
-                    Spread(leftFraction: 0.5) {
+                    SpreadSplit(leftFraction: 0.5, topFraction: 0.6) {
                         browser(onSelect: preview)
-                    } right: {
+                    } second: {
                         previewPage
                     }
                 } else {
@@ -92,7 +93,7 @@ struct CollectTab: View {
         }
     }
 
-    /// 펼친 화면: 탭을 바꾸지 않고 오른쪽에 띄운다.
+    /// 펼친 화면: 탭을 바꾸지 않고 오른쪽(세로면 아래)에 띄운다.
     /// 하루 탭의 날짜도 같이 바꿔서, 접은 뒤 하루 탭으로 가면 보던 날이 그대로 나온다
     private func preview(_ date: Date) {
         var transaction = Transaction()
@@ -115,7 +116,7 @@ struct CollectTab: View {
             .frame(minHeight: 44)
             .padding(.horizontal, 16)
             .padding(.top, 8)
-            // 오른쪽 페이지는 좁으니 하루 보기를 한 줄 레이아웃으로
+            // 오른쪽 · 아래 페이지는 좁으니 하루 보기를 한 줄 레이아웃으로
             DayScreen(date: date)
                 .environment(\.horizontalSizeClass, .compact)
                 .id(date)
