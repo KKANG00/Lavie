@@ -37,6 +37,8 @@ final class DayEntry {
     var organizeFailure: String?
     /// 오프라인이라 정리를 미뤄 둔 원문이면 true. 연결되면 알아서 정리한다
     var awaitingConnection: Bool?
+    /// 오늘 정리 횟수(OrganizeQuota)를 다 써서 미뤄 둔 원문이면 true. 다음 날 알아서 정리한다
+    var awaitingQuota: Bool?
     /// 더 이상 쓰지 않는다 (예전 "직접 칸에 넣기"). 저장소 이전 없이 두려고 남겨 둔 속성
     var manualNote: String?
     var inputs: [RawInput] = []
@@ -138,6 +140,7 @@ final class DayEntry {
         organizeError = nil
         organizeFailure = nil
         awaitingConnection = nil
+        awaitingQuota = nil
         manualNote = nil
         touch()
     }

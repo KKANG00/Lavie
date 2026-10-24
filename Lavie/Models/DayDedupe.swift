@@ -123,6 +123,7 @@ enum DayDedupe {
         keeper.organizeError = other.organizeError
         keeper.organizeFailure = other.organizeFailure
         keeper.awaitingConnection = other.awaitingConnection
+        keeper.awaitingQuota = other.awaitingQuota
     }
 
     private static func pick<T>(_ mine: T?, _ other: T?, _ otherIsNewer: Bool, preferred: (T) -> Bool = { _ in false }) -> T? {

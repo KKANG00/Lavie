@@ -9,6 +9,7 @@
 //  오프라인이면 보내지 않고 원문만 두었다가, 연결되면(앱 실행 · 복귀 포함) 알아서 정리한다.
 //  진짜 실패(OrganizeFailure)는 비용이 반복되지 않게 자동으로 다시 하지 않는다.
 //  정리할 내용이 없는 글(InputCheck)은 보내지 않고 바로 입력 문제로 둔다.
+//  오늘 정리 횟수를 다 썼으면(OrganizeQuota) 원문만 두었다가, 다음 날 실행 · 복귀 때 오래된 것부터 상한까지 정리한다.
 //
 
 import Foundation
@@ -21,8 +22,12 @@ final class DayOrganizer {
 
     /// 지금 정리 중인 날짜(0시)
     private(set) var running: Set<Date> = []
+    /// 정리를 시작한 시각 (오래 걸리면 하루 보기 안내 문구가 바뀐다)
+    private(set) var startedAt: [Date: Date] = [:]
     /// 다시 연결돼서 알아서 정리하는 날짜
     private(set) var resumed: Set<Date> = []
+    /// 정리 횟수가 다시 생겨 미뤄 둔 글을 정리하는 날짜
+    private(set) var resumedFromQuota: Set<Date> = []
     /// 잠깐 띄울 알림 ("연결돼서 하루를 정리했어요")
     var toast: String?
 
@@ -30,15 +35,22 @@ final class DayOrganizer {
     private let makeParser: () -> DayParser
     /// 정리할 때 그날 사진 · 장소 위치 찾기를 쓸지 (테스트에서는 끈다)
     private let usesPhotos: Bool
+    private let quota: OrganizeQuota
 
-    init(network: NetworkMonitor = .shared, makeParser: @escaping () -> DayParser = DayParsers.make, usesPhotos: Bool = true) {
+    init(network: NetworkMonitor = .shared, makeParser: @escaping () -> DayParser = DayParsers.make, usesPhotos: Bool = true, quota: OrganizeQuota = .shared) {
         self.network = network
         self.makeParser = makeParser
         self.usesPhotos = usesPhotos
+        self.quota = quota
     }
 
     func isRunning(_ entry: DayEntry) -> Bool {
         running.contains(entry.date)
+    }
+
+    /// 이 날 정리를 시작한 시각. 정리 중이 아니면 nil
+    func startTime(of entry: DayEntry) -> Date? {
+        startedAt[entry.date]
     }
 
     func isResumed(_ entry: DayEntry) -> Bool {
@@ -71,15 +83,31 @@ final class DayOrganizer {
         for entry in pending { retry(entry) }
     }
 
-    /// 연결됐을 때 · 앱 실행 · 복귀: 오프라인이라 미뤄 둔 날만 알아서 정리한다 (실패한 날은 건드리지 않는다)
+    /// 연결됐을 때 · 앱 실행 · 복귀: 오프라인 · 횟수 상한으로 미뤄 둔 날만 알아서 정리한다 (실패한 날은 건드리지 않는다).
+    /// 오래 기다린 글부터, 오늘 남은 횟수까지만. 남은 글은 다시 기다린다
     func resumeWaiting(in context: ModelContext) {
         guard network.isOnline, OrganizeConsent.isAccepted else { return }
         let waiting = (try? context.fetch(FetchDescriptor<DayEntry>(predicate: #Predicate {
-            $0.pendingInput != nil && $0.awaitingConnection == true
+            $0.pendingInput != nil && ($0.awaitingConnection == true || $0.awaitingQuota == true)
         }))) ?? []
-        for entry in waiting where !isRunning(entry) {
-            resumed.insert(entry.date)
+        for entry in Self.oldestFirst(waiting) where !isRunning(entry) {
+            if entry.awaitingQuota == true {
+                // 아직 상한이면 그대로 둔다 (다시 저장하지 않게)
+                guard !quota.isCapped(inFlight: running.count) else { continue }
+                resumedFromQuota.insert(entry.date)
+            } else {
+                resumed.insert(entry.date)
+            }
             retry(entry)
+        }
+    }
+
+    /// 기다리기 시작한 순서 (마지막 원문을 쓴 시각 → 날짜)
+    static func oldestFirst(_ entries: [DayEntry]) -> [DayEntry] {
+        entries.sorted {
+            let a = $0.inputs.map(\.createdAt).max() ?? $0.date
+            let b = $1.inputs.map(\.createdAt).max() ?? $1.date
+            return a != b ? a < b : $0.date < $1.date
         }
     }
 
@@ -90,6 +118,7 @@ final class DayOrganizer {
             entry.organizeError = nil
             entry.organizeFailure = nil
             entry.awaitingConnection = nil
+            entry.awaitingQuota = nil
             entry.touch()
             return
         }
@@ -101,12 +130,13 @@ final class DayOrganizer {
         entry.organizeError = nil
         entry.organizeFailure = nil
         entry.awaitingConnection = nil
+        entry.awaitingQuota = nil
     }
 
     private func run(_ entry: DayEntry, text: String) {
         // 동의 없이는 보내지 않는다 (모든 정리 경로가 여기를 지난다)
         guard OrganizeConsent.isAccepted else {
-            resumed.remove(entry.date)
+            forgetResume(entry)
             return
         }
         entry.pendingInput = text
@@ -117,25 +147,37 @@ final class DayOrganizer {
             entry.organizeFailure = OrganizeFailure.unreadable.rawValue
             entry.organizeError = "정리할 내용을 찾지 못했어요."
             entry.awaitingConnection = nil
-            resumed.remove(entry.date)
+            entry.awaitingQuota = nil
+            forgetResume(entry)
             entry.touch()
             return
         }
+        // 오늘 정리 횟수를 다 씀: 보내지 않고 다음 날을 기다린다 (지금 정리 중인 것도 곧 센다)
+        guard !quota.isCapped(inFlight: running.count) else {
+            entry.awaitingQuota = true
+            entry.awaitingConnection = nil
+            forgetResume(entry)
+            entry.touch()
+            return
+        }
+        entry.awaitingQuota = nil
         // 오프라인: 보내지 않고 연결을 기다린다
         guard network.isOnline else {
             entry.awaitingConnection = true
-            resumed.remove(entry.date)
+            forgetResume(entry)
             entry.touch()
             return
         }
         entry.awaitingConnection = nil
         entry.touch()
         running.insert(entry.date)
+        startedAt[entry.date] = .now
 
         Task {
             defer {
                 running.remove(entry.date)
-                resumed.remove(entry.date)
+                startedAt[entry.date] = nil
+                forgetResume(entry)
             }
             do {
                 #if DEBUG
@@ -143,6 +185,9 @@ final class DayOrganizer {
                     try await Task.sleep(for: .seconds(1))
                     throw forced
                 }
+                // 시뮬레이터 확인용: -LVSlowOrganize N → N초 늦게 정리한다 (오래 걸릴 때 안내 문구 확인)
+                let slow = UserDefaults.standard.double(forKey: "LVSlowOrganize")
+                if slow > 0 { try await Task.sleep(for: .seconds(slow)) }
                 #endif
                 // 그날 사진: 처음이면 여기서 권한을 묻는다. 시각 · 대략 위치만 정리에 쓰고, 정리 후 블록에 붙인다
                 if usesPhotos, PhotoLibrary.access == .notDetermined { _ = await PhotoLibrary.requestAccess() }
@@ -154,7 +199,10 @@ final class DayOrganizer {
                 PhotoMatcher.attach(dayPhotos, to: entry.blocks)
                 clearPending(entry)
                 entry.touch()
+                // 결과가 붙은 정리만 센다 (안에서 다시 시도한 건 한 번)
+                quota.recordSuccess()
                 if resumed.contains(entry.date) { toast = "연결돼서 하루를 정리했어요" }
+                else if resumedFromQuota.contains(entry.date) { toast = "미뤄 둔 기록을 정리했어요" }
                 if usesPhotos {
                     // 장소 좌표: 블록 사진 위치 → 지도 검색 후보. 정리 중 표시를 붙잡지 않게 따로 돈다
                     Task { await PlaceLocator.shared.fill([entry], dayPhotos: dayPhotos) }
@@ -172,5 +220,10 @@ final class DayOrganizer {
                 entry.touch()
             }
         }
+    }
+
+    private func forgetResume(_ entry: DayEntry) {
+        resumed.remove(entry.date)
+        resumedFromQuota.remove(entry.date)
     }
 }

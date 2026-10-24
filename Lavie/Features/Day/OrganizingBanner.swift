@@ -3,9 +3,10 @@
 //  Lavie
 //
 //  하루 보기 상단(날짜 아래): 정리 상태 카드.
-//  - 정리 중: 진행 표시 + 원문 미리보기
+//  - 정리 중: 진행 표시 + 원문 미리보기. 20초 · 40초가 지나면 기다려 달라는 문구로 바꾼다
 //  - 실패: 디자인 FailA 카드. 우리 쪽 문제(다시 시도 · 다시 작성하기) / 입력 문제(다시 작성하기)
 //  - 오프라인: 디자인 OfflineA 카드 ("연결되면 정리할게요" → 다시 연결되면 "정리하고 있어요")
+//  - 오늘 정리 횟수를 다 씀: 디자인 LimitA 2번 카드 ("오늘 정리는 여기까지예요", 내일 다시 정리)
 //  하루 정리에 동의하지 않았으면 오류 대신 쓴 글을 그대로 보여 주고, 첫 기록 뒤 한 번만 "정리해 볼까요?"를 묻는다.
 //
 
@@ -27,7 +28,9 @@ struct OrganizingBanner: View {
             } else if running, organizer.isResumed(entry) {
                 OfflineRecordCard(entry: entry, text: text, reconnecting: true)
             } else if running {
-                progress(text: text)
+                progress(text: text, startedAt: organizer.startTime(of: entry))
+            } else if entry.awaitingQuota == true {
+                QuotaRecordCard(entry: entry, text: text)
             } else if entry.awaitingConnection == true {
                 OfflineRecordCard(entry: entry, text: text, reconnecting: false)
             } else {
@@ -36,13 +39,20 @@ struct OrganizingBanner: View {
         }
     }
 
-    private func progress(text: String) -> some View {
+    private func progress(text: String, startedAt: Date?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 ProgressView()
-                Text("하루를 정리하고 있어요…")
-                    .font(LVFont.sans(14, .semibold))
-                    .foregroundStyle(Theme.ink)
+                // 시작 시각은 DayOrganizer에 있어서 배너가 다시 보여도 이어서 센다
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let title = Self.progressTitle(elapsed: startedAt.map { context.date.timeIntervalSince($0) } ?? 0)
+                    Text(title)
+                        .font(LVFont.sans(14, .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .contentTransition(.opacity)
+                        .animation(.easeInOut, value: title)
+                }
             }
             Text(text)
                 .font(LVFont.sans(13))
@@ -51,6 +61,17 @@ struct OrganizingBanner: View {
         }
         .card(padding: 14)
         .accessibilityElement(children: .contain)
+    }
+}
+
+extension OrganizingBanner {
+    /// 정리 중 문구: 오래 걸리면 안심시키는 말로
+    static func progressTitle(elapsed: TimeInterval) -> String {
+        switch elapsed {
+        case 40...: "거의 다 됐어요. 조금만 기다려 주세요"
+        case 20...: "오늘 하루가 알찼나 봐요. 꼼꼼히 정리하고 있어요…"
+        default: "하루를 정리하고 있어요…"
+        }
     }
 }
 
@@ -227,6 +248,63 @@ private struct OfflineRecordCard: View {
         .statusCard(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(entry.date.isToday ? "오늘 쓴 글" : "이날 쓴 글")
+    }
+}
+
+/// 오늘 정리 횟수를 다 써서 미뤄 둔 원문 (디자인 LimitA 2번). 직접 칸에 넣기는 없다
+private struct QuotaRecordCard: View {
+    @Bindable var entry: DayEntry
+    let text: String
+    @State private var expanded = false
+
+    private var isAppend: Bool { !entry.blocks.isEmpty }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    QuotaDots(used: OrganizeQuota.dailyLimit)
+                    Text("오늘 정리는 여기까지예요")
+                        .font(LVFont.sans(16, .bold))
+                        .foregroundStyle(Theme.ink)
+                }
+                Text(isAppend ? "더 쓴 글은 저장했어요." : "쓴 글은 저장했어요.")
+                    .font(LVFont.sans(13))
+                    .foregroundStyle(Theme.ink2)
+                    .lineSpacing(3)
+            }
+            .accessibilityElement(children: .combine)
+
+            VStack(alignment: .leading, spacing: 4) {
+                metaLabel(isAppend ? "더 기록한 글" : (entry.date.isToday ? "오늘 쓴 글" : "이날 쓴 글"), time: savedTime(entry))
+                Text(text)
+                    .font(LVFont.sans(14))
+                    .foregroundStyle(Theme.ink)
+                    .lineSpacing(5)
+                    .lineLimit(expanded ? nil : 3)
+                    .textSelection(.enabled)
+                if text.count > 90 || text.contains("\n") {
+                    Button(expanded ? "접기" : "전체 보기") {
+                        withAnimation(.snappy) { expanded.toggle() }
+                    }
+                    .font(LVFont.sans(13, .semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(minHeight: 32)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.background, in: .rect(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.segment))
+
+            Text("내일 다시 정리돼요")
+                .font(LVFont.sans(12))
+                .foregroundStyle(Theme.muted)
+        }
+        .statusCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("정리 상태")
     }
 }
 

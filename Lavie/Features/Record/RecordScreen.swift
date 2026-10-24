@@ -3,6 +3,8 @@
 //  Lavie
 //
 //  기록하기: 글로 쓰기(기본)/말하기 → 받아쓰기 + 개체 하이라이트(지난 기록 단어장) → 하루 정리하기
+//  한 번에 정리할 수 있는 길이(InputCheck.maxLength)를 넘으면 정리를 막고 알린다. 글은 자르지 않는다.
+//  오늘 정리 횟수(OrganizeQuota)가 한 번 남으면 알리고, 다 쓰면 저장만 하고 내일 정리한다.
 //
 
 import SwiftData
@@ -90,6 +92,10 @@ struct RecordScreen: View {
     private var isAppending: Bool { !(entry?.blocks.isEmpty ?? true) }
     /// 동의했는데 오프라인: 보내지 않고 저장만 했다가 연결되면 정리한다
     private var waitsForConnection: Bool { OrganizeConsent.isAccepted && !NetworkMonitor.shared.isOnline }
+    private var quota: OrganizeQuota { .shared }
+    /// 동의했는데 오늘 정리 횟수를 다 씀: 저장만 하고 내일 정리한다
+    private var waitsForQuota: Bool { OrganizeConsent.isAccepted && quota.isCapped(inFlight: DayOrganizer.shared.running.count) }
+    private var isTooLong: Bool { InputCheck.isTooLong(transcript) }
 
     /// 지금 글에 나온 단어장 항목
     private var entities: [TranscriptEntity] {
@@ -104,7 +110,10 @@ struct RecordScreen: View {
             Task { await recorder.stop() }
         }
         .onChange(of: recorder.text) { _, text in
-            if capturing { transcript = recordBase + text }
+            guard capturing else { return }
+            transcript = recordBase + text
+            // 길이를 넘으면 받아쓰기를 멈춘다 (글은 그대로 두고 알린다)
+            if InputCheck.isTooLong(transcript), timerTask != nil { stopRecording() }
         }
         .onChange(of: transcript) { _, text in
             // 받아쓰기 · 일정 추가처럼 입력창 밖에서 바뀐 글을 입력창에 맞춘다
@@ -186,15 +195,43 @@ struct RecordScreen: View {
     }
 
     private var organizeButton: some View {
-        Button(organizeTitle, action: organize)
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording)
-            .opacity(transcript.isEmpty || isRecording ? 0.4 : 1)
+        let disabled = transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isRecording || isTooLong
+        return VStack(spacing: 8) {
+            Button(organizeTitle, action: organize)
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(disabled)
+                .opacity(disabled ? 0.4 : 1)
+            if isTooLong {
+                Text(InputCheck.tooLongMessage)
+                    .font(LVFont.sans(12))
+                    .foregroundStyle(Theme.record)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                quotaNote
+            }
+        }
+    }
+
+    /// 오늘 정리 횟수 (디자인 LimitA 1번): 한 번 남았을 때 · 다 썼을 때만
+    @ViewBuilder
+    private var quotaNote: some View {
+        if OrganizeConsent.isAccepted, quota.isEnforced, waitsForQuota || quota.remaining == 1 {
+            let used = waitsForQuota ? OrganizeQuota.dailyLimit : OrganizeQuota.dailyLimit - 1
+            HStack(spacing: 6) {
+                QuotaDots(used: used)
+                Text(waitsForQuota ? "오늘 정리는 여기까지예요 · 글은 저장돼요" : "오늘 정리는 한 번 남았어요")
+            }
+            .font(LVFont.sans(12))
+            .foregroundStyle(Theme.muted)
+            .accessibilityElement(children: .combine)
+        }
     }
 
     private var organizeTitle: String {
         // 하루 정리에 동의하지 않았으면 보내지 않고 저장만 한다
         guard OrganizeConsent.isAccepted else { return "저장하기" }
+        if waitsForQuota { return "저장하고 내일 정리하기" }
         if waitsForConnection { return "저장하고 연결되면 정리하기" }
         if rewrite != nil { return "다시 정리하기" }
         return isAppending ? "더해서 정리하기" : "하루 정리하기"
@@ -295,6 +332,7 @@ struct RecordScreen: View {
             HStack {
                 TagLabel(text: transcriptLabel)
                 Spacer()
+                lengthCounter
                 if mode == .voice, !transcript.isEmpty, !isRecording {
                     Button(isEditingTranscript ? "완료" : "탭해서 고치기") {
                         isEditingTranscript.toggle()
@@ -364,6 +402,18 @@ struct RecordScreen: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Theme.card, in: .rect(cornerRadius: Theme.radius))
         .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
+    }
+
+    /// 남은 길이 ("850 / 1,000"): 상한 가까이에서만
+    @ViewBuilder
+    private var lengthCounter: some View {
+        if InputCheck.showsCounter(transcript) {
+            Text(InputCheck.counterText(transcript))
+                .font(LVFont.mono(12, isTooLong ? .semibold : .regular))
+                .foregroundStyle(isTooLong ? Theme.record : Theme.muted)
+                .monospacedDigit()
+                .accessibilityLabel("\(InputCheck.length(transcript))자, 최대 \(InputCheck.maxLength)자")
+        }
     }
 
     private var transcriptLabel: String {
@@ -575,7 +625,7 @@ struct RecordScreen: View {
     /// 원문만 저장하고 바로 닫는다. 정리는 DayOrganizer가 백그라운드에서 한다
     private func organize() {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
+        guard !text.isEmpty, !InputCheck.isTooLong(text) else { return }
         let day = entry ?? DayEntry.findOrCreate(date, in: modelContext)
         let kind: InputKind = mode == .voice ? .voice : .text
         let duration = mode == .voice ? elapsed : nil
@@ -585,6 +635,22 @@ struct RecordScreen: View {
             DayOrganizer.shared.organize(day, text: text, kind: kind, audioDuration: duration)
         }
         dismiss()
+    }
+}
+
+/// 오늘 정리 횟수 점 (쓴 만큼 진하게)
+struct QuotaDots: View {
+    let used: Int
+
+    var body: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<OrganizeQuota.dailyLimit, id: \.self) { i in
+                Circle()
+                    .fill(i < used ? Theme.ink : Theme.line)
+                    .frame(width: 8, height: 8)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

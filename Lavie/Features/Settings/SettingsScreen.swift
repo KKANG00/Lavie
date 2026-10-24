@@ -19,6 +19,8 @@ struct SettingsScreen: View {
     /// 개발용: 정리를 보내지 않고 이 원인으로 실패시킨다 (OrganizeFailure.forcedError)
     @AppStorage("LVForceFailure") private var forceFailure = ""
     @AppStorage("LVMockParser") private var mockParser = false
+    /// 개발용: 하루 정리 횟수 상한을 적용하지 않는다 (OrganizeQuota)
+    @AppStorage("LVQuotaOff") private var quotaOff = false
     #endif
     @Environment(\.openURL) private var openURL
     @AppStorage("weatherAutoFill") private var weatherAutoFill = true
@@ -105,7 +107,11 @@ struct SettingsScreen: View {
                         Text("우리 쪽 문제").tag("ourSide")
                         Text("입력 문제").tag("badInput")
                         Text("연결 끊김").tag("offline")
+                        Text("상한 도달").tag("capped")
                     }
+                    Toggle("정리 상한 끄기", isOn: $quotaOff)
+                    LabeledContent("오늘 정리 횟수", value: "\(OrganizeQuota.shared.usedToday) / \(OrganizeQuota.dailyLimit)")
+                    Button("오늘 정리 횟수 초기화") { OrganizeQuota.shared.resetToday() }
                     Toggle("가짜 정리 결과 (API 안 씀)", isOn: $mockParser)
                     // iCloud와 동기화 중이면 샘플이 진짜 기록과 섞여 올라가니 막는다
                     Button("샘플 데이터 다시 넣기") {
