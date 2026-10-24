@@ -14,23 +14,29 @@ struct DaySummaryCard: View {
     var onPickMood: () -> Void
     var onEditSong: () -> Void
     @State private var weatherLegalURL: URL?
+    @AppStorage(DayLayout.moodWeatherKey) private var showsMoodWeather = true
+    @AppStorage(DayLayout.songKey) private var showsSong = true
+    @AppStorage(DayLayout.specialRowKey) private var showsSpecialRow = true
 
     /// 하루 요약 → 기분 · 날씨 → 오늘의 음악을 한 장의 카드로 묶는다 (디자인 "오늘 섹션 A")
     var body: some View {
         VStack(spacing: 0) {
             summary
-            if entry.special == nil, entry.specialSuggestion == nil {
+            if showsSpecialRow, entry.special == nil, entry.specialSuggestion == nil {
                 Divider().overlay(Theme.border.opacity(0.6))
                 SpecialPromptRow(entry: entry, showsTip: showsTips)
             }
-            Divider().overlay(Theme.border.opacity(0.6)).padding(.horizontal, 18)
-            HStack(spacing: 0) {
-                moodCell
-                Rectangle().fill(Theme.border.opacity(0.6)).frame(width: 1)
-                weatherCell
+            // 보이고 숨기기는 화면 꾸미기(DayLayoutSheet)에서
+            if showsMoodWeather {
+                Divider().overlay(Theme.border.opacity(0.6)).padding(.horizontal, 18)
+                HStack(spacing: 0) {
+                    moodCell
+                    Rectangle().fill(Theme.border.opacity(0.6)).frame(width: 1)
+                    weatherCell
+                }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
-            songArea
+            if showsSong { songArea }
         }
         .background(Theme.card)
         .clipShape(.rect(cornerRadius: 22))

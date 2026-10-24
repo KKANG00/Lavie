@@ -115,6 +115,8 @@ struct DayScreen: View {
     @State private var showSpecialSheet = false
     private let moreTip = MoreMenuTip()
     @State private var showWipeConfirm = false
+    @State private var showLayoutSheet = false
+    @AppStorage(DayLayout.photosKey) private var showsPhotos = true
     private let firstRecordTip = FirstRecordTip()
     @State private var collapsed: Set<Slot> = []
 
@@ -146,6 +148,10 @@ struct DayScreen: View {
             }
         }
         #endif
+        .sheet(isPresented: $showLayoutSheet) {
+            DayLayoutSheet()
+                .presentationDetents([.medium])
+        }
         .confirmationDialog("이날 기록을 지울까요?", isPresented: $showWipeConfirm, titleVisibility: .visible) {
             Button("기록 지우기", role: .destructive, action: wipeDay)
             Button("취소", role: .cancel) {}
@@ -198,7 +204,7 @@ struct DayScreen: View {
                     OrganizingBanner(entry: entry, onRewrite: rewrite)
                     DaySummaryCard(entry: entry, showsTips: !isPaged || date == router.selectedDate, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
                     if trip != nil { routeCard(entry) }
-                    DayPhotosSection(entry: entry)
+                    if showsPhotos { DayPhotosSection(entry: entry) }
                 }
             } right: {
                 SpreadPage(scrollsToTopOn: pageResetKey) {
@@ -215,8 +221,10 @@ struct DayScreen: View {
                     // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
                     if trip != nil { routeCard(entry) }
                     slotSections(entry)
-                    DayPhotosSection(entry: entry)
-                        .padding(.top, 8)
+                    if showsPhotos {
+                        DayPhotosSection(entry: entry)
+                            .padding(.top, 8)
+                    }
                 } else if entry?.pendingInput == nil {
                     emptyDay
                 } else if let entry {
@@ -364,6 +372,7 @@ struct DayScreen: View {
                                 showTripSheet = true
                             }
                         }
+                        Button("화면 꾸미기", systemImage: "slider.horizontal.3") { showLayoutSheet = true }
                         Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
                             .disabled(true)
                         Button("다시 기록하기", systemImage: "arrow.counterclockwise", role: .destructive) {
