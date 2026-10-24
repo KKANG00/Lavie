@@ -72,7 +72,7 @@ enum MusicSearch {
         components.queryItems = [
             URLQueryItem(name: "term", value: term),
             URLQueryItem(name: "types", value: "songs"),
-            URLQueryItem(name: "limit", value: "15"),
+            URLQueryItem(name: "limit", value: "5"),
             URLQueryItem(name: "l", value: "ko-KR"),
         ]
         let response = try await MusicDataRequest(urlRequest: URLRequest(url: components.url!)).response()
@@ -109,7 +109,7 @@ enum MusicSearch {
         components.queryItems = [
             URLQueryItem(name: "term", value: term),
             URLQueryItem(name: "entity", value: "song"),
-            URLQueryItem(name: "limit", value: "15"),
+            URLQueryItem(name: "limit", value: "5"),
         ]
         let (data, _) = try await URLSession.shared.data(from: components.url!)
         return try JSONDecoder().decode(ITunesResponse.self, from: data).results.compactMap { item in
