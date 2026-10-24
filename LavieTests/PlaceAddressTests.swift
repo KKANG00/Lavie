@@ -23,20 +23,4 @@ struct PlaceAddressTests {
         #expect(PlaceAddress.query("성수동 카페", near: "성수동") == "성수동 카페")
         #expect(PlaceAddress.query("카페", near: nil) == "카페")
     }
-
-    @Test func clustersNearbyPhotos() {
-        let base = Date(timeIntervalSince1970: 1_800_000_000)
-        func photo(_ minutes: Double, _ lat: Double, _ lon: Double) -> PhotoRef {
-            PhotoRef(localIdentifier: UUID().uuidString, takenAt: base.addingTimeInterval(minutes * 60), latitude: lat, longitude: lon)
-        }
-        let photos = [
-            photo(0, 37.5440, 127.0560), photo(10, 37.5441, 127.0561),   // 같은 곳
-            photo(120, 37.5600, 126.9250),                              // 다른 동네
-            PhotoRef(localIdentifier: "no-gps", takenAt: base, latitude: nil, longitude: nil),
-        ]
-        let clusters = PlaceAddress.clusters(photos)
-        #expect(clusters.count == 2)
-        #expect(clusters[0].count == 2)
-        #expect(clusters[0].last > clusters[0].first)
-    }
 }

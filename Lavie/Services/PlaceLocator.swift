@@ -343,12 +343,13 @@ final class PlaceLocator {
 
 extension Block {
     /// 장소를 바꾸고 "확인 필요" 표시를 맞춘다. sameNameToo면 그날 같은 이름 장소도 함께
-    func setPlace(_ newPlace: Place, sameNameToo: Bool) {
+    /// renamed: true면 장소 이름도 newPlace 이름으로 바꾼다 (검색 결과를 고른 경우)
+    func setPlace(_ newPlace: Place, sameNameToo: Bool, renamed: Bool = false) {
         let name = place?.name
         let targets = sameNameToo ? (day?.blocks ?? [self]).filter { $0 === self || ($0.place?.name == name && name != nil) } : [self]
         for block in targets {
             var updated = newPlace
-            updated.name = block.place?.name ?? newPlace.name
+            if !renamed { updated.name = block.place?.name ?? newPlace.name }
             block.place = updated
             block.needsReview = updated.needsConfirmation
         }

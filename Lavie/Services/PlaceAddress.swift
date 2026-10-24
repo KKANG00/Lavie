@@ -2,7 +2,7 @@
 //  PlaceAddress.swift
 //  Lavie
 //
-//  사진 위치 → 사람이 읽는 주소 · 동네 이름, 그날 사진 위치 묶기. 장소 확인 시트에서 쓴다.
+//  사진 위치 → 사람이 읽는 주소 · 동네 이름. 장소 확인 시트에서 쓴다.
 //
 
 import MapKit
@@ -31,24 +31,5 @@ enum PlaceAddress {
     nonisolated static func query(_ name: String, near neighborhood: String?) -> String {
         guard let neighborhood, !name.contains(neighborhood) else { return name }
         return "\(neighborhood) \(name)"
-    }
-
-    /// 그날 다른 사진들의 위치를 가까운 것끼리(radius 미터) 묶는다. 시간순, 묶음마다 첫 · 마지막 시각
-    nonisolated static func clusters(_ photos: [PhotoRef], radius: Double = 150) -> [(point: GeoPoint, first: Date, last: Date, count: Int)] {
-        var groups: [(points: [GeoPoint], first: Date, last: Date)] = []
-        for photo in photos.sorted(by: { $0.takenAt < $1.takenAt }) {
-            guard let point = photo.point else { continue }
-            if let index = groups.firstIndex(where: { group in
-                PlaceGeo.centroid(group.points).map { $0.distance(to: point) <= radius } ?? false
-            }) {
-                groups[index].points.append(point)
-                groups[index].last = max(groups[index].last, photo.takenAt)
-            } else {
-                groups.append(([point], photo.takenAt, photo.takenAt))
-            }
-        }
-        return groups.compactMap { group in
-            PlaceGeo.centroid(group.points).map { ($0, group.first, group.last, group.points.count) }
-        }
     }
 }
