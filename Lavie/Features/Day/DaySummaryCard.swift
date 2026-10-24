@@ -359,7 +359,7 @@ struct SongEditSheet: View {
                 Section {
                     TextField("노래 제목이나 가수", text: $query)
                 } footer: {
-                    Text("치는 대로 찾아요. 목록에서 고르면 제목 · 가수가 함께 들어가요. 없으면 쓴 그대로 저장돼요.")
+                    Text("오늘 들은 음악을 검색해보세요.")
                 }
 
                 if !trimmedQuery.isEmpty {

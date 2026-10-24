@@ -158,9 +158,9 @@ struct DayScreen: View {
             DayLayoutSheet()
                 .presentationDetents([.medium])
         }
-        .confirmationDialog("이날 기록을 지울까요?", isPresented: $showWipeConfirm, titleVisibility: .visible) {
-            Button("기록 지우기", role: .destructive, action: wipeDay)
+        .alert("이날 기록을 지울까요?", isPresented: $showWipeConfirm) {
             Button("취소", role: .cancel) {}
+            Button("기록 지우기", role: .destructive, action: wipeDay)
         } message: {
             Text("쓴 글 · 블록 · 하루요약 · 기분 · 음악 · 날씨가 모두 지워지고 되돌릴 수 없어요. 사진첩의 사진은 그대로예요.")
         }
