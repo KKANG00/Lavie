@@ -2,64 +2,60 @@
 //  DayQuestionsTests.swift
 //  LavieTests
 //
-//  빈 하루 질문 고르기: 날짜마다 고정 · 시간대 묶음 · 묶음이 다 차 있는지
+//  빈 하루 질문: 하루 전체 질문이 대부분 · 시간대 질문은 가끔 · 날짜마다 고정 · 한 바퀴 동안 안 겹침
 //
 
 import Foundation
 import Testing
 @testable import Lavie
 
-private func at(_ day: Int, _ hour: Int, _ minute: Int = 0) -> Date {
-    Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: day, hour: hour, minute: minute))!
+private func at(_ day: Int, _ hour: Int, _ minute: Int = 0, month: Int = 10) -> Date {
+    Calendar.current.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour, minute: minute))!
 }
 
 @MainActor
 struct DayQuestionsTests {
-    @Test func poolCoversEveryGroup() {
-        for slot in Slot.allCases {
-            let questions = DayQuestions.pool[slot] ?? []
-            #expect(questions.count >= 5, "\(slot) 묶음이 비었어요")
-            #expect(Set(questions).count == questions.count)
-            #expect(questions.allSatisfy { $0.hasSuffix("?") || $0.hasSuffix("요") })
-        }
-        #expect(DayQuestions.pool.values.joined().count >= 30)
+    @Test func poolsAreShapedByPolicy() {
+        #expect(DayQuestions.dayPool.count >= 30)
+        #expect(Set(DayQuestions.dayPool).count == DayQuestions.dayPool.count)
+        let slotCount = DayQuestions.slotPool.values.joined().count
+        #expect(slotCount <= 10, "시간대 질문은 10개 안쪽")
+        for slot in Slot.allCases { #expect(!(DayQuestions.slotPool[slot] ?? []).isEmpty) }
+        let all = DayQuestions.dayPool + Array(DayQuestions.slotPool.values.joined())
+        #expect(all.allSatisfy { $0.hasSuffix("?") || $0.hasSuffix("요") })
     }
 
-    @Test func sameDateGivesSameQuestion() {
-        let day = at(20, 0)
-        let morning = DayQuestions.question(for: day, now: at(20, 8))
-        #expect(DayQuestions.question(for: day, now: at(20, 9, 30)) == morning)
-        #expect(DayQuestions.question(for: day.addingTimeInterval(3600 * 5), now: at(20, 10)) == morning)
-        #expect(DayQuestions.seed(of: at(20, 1)) == DayQuestions.seed(of: at(20, 23)))
+    @Test func sameDateGivesSameQuestionAllDayExceptSlotDays() {
+        // 지난 날은 시각과 상관없이 늘 같다
+        let past = at(10, 0)
+        #expect(DayQuestions.question(for: past, now: at(20, 8)) == DayQuestions.question(for: past, now: at(20, 22)))
     }
 
-    @Test func questionChangesAcrossDays() {
-        // 2주 동안 지난 날 질문이 한 가지로만 나오지 않는다
-        let now = at(31, 12)
-        let questions = Set((1...14).map { DayQuestions.question(for: at($0, 0), now: now) })
-        #expect(questions.count > 2)
+    @Test func noRepeatWithinOneCycle() {
+        let now = at(1, 12, month: 12)
+        let count = DayQuestions.dayPool.count
+        let start = Calendar.current.date(from: DateComponents(year: 2026, month: 1, day: 1))!
+        let days = (0..<count).map { Calendar.current.date(byAdding: .day, value: $0, to: start)! }
+        let questions = days.map { DayQuestions.question(for: $0, now: now) }
+        #expect(Set(questions).count == count)
     }
 
-    @Test func todayUsesCurrentTimeGroup() {
-        let today = at(20, 0)
-        #expect(DayQuestions.group(for: today, now: at(20, 8)) == .morning)
-        #expect(DayQuestions.group(for: today, now: at(20, 12, 30)) == .lunch)
-        #expect(DayQuestions.group(for: today, now: at(20, 15)) == .afternoon)
-        #expect(DayQuestions.group(for: today, now: at(20, 19)) == .dinner)
-        #expect(DayQuestions.group(for: today, now: at(20, 23)) == .night)
-        #expect(DayQuestions.group(for: today, now: at(20, 2)) == .night)
-        let lunch = DayQuestions.question(for: today, now: at(20, 12, 30))
-        #expect(DayQuestions.pool[.lunch]?.contains(lunch) == true)
-    }
-
-    @Test func pastDaysUseNightGroup() {
+    @Test func pastDaysSayThatDay() {
         let now = at(20, 9)
-        #expect(DayQuestions.group(for: at(19, 0), now: now) == .night)
-        #expect(DayQuestions.group(for: at(3, 0), now: now) == .night)
-        let past = DayQuestions.question(for: at(19, 0), now: now)
-        #expect(DayQuestions.pool[.night]?.contains(past) == true)
-        // 밤 묶음은 지난 날에도 나오므로 "오늘"이 없다
-        #expect(DayQuestions.pool[.night]?.allSatisfy { !$0.contains("오늘") } == true)
+        for d in 1...19 {
+            #expect(!DayQuestions.question(for: at(d, 0), now: now).contains("오늘"))
+        }
+    }
+
+    @Test func slotQuestionsAreRareAndOnlyToday() {
+        let slotQuestions = Set(DayQuestions.slotPool.values.joined())
+        // 오늘을 한 달 동안 점심때 본다고 치면 시간대 질문은 4일에 한 번꼴
+        let todayHits = (1...28).filter { d in
+            slotQuestions.contains(DayQuestions.question(for: at(d, 0, month: 11), now: at(d, 12, 30, month: 11)))
+        }.count
+        #expect(todayHits >= 5 && todayHits <= 9)
+        // 지난 날엔 시간대 질문이 안 나온다
+        #expect((1...19).allSatisfy { !slotQuestions.contains(DayQuestions.question(for: at($0, 0), now: at(20, 12, 30))) })
     }
 
     @Test func welcomeQuestion() {

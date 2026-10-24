@@ -3,8 +3,10 @@
 //  Lavie
 //
 //  빈 하루 가운데에 보여 줄 한 줄 질문 (디자인 "빈 하루 D").
-//  오늘이면 지금 시간대 묶음, 지난 날이면 밤 묶음에서 날짜로 하나를 고른다 (같은 날 · 같은 시간대면 늘 같은 질문).
-//  있었던 일을 떠올리게 하는 가벼운 질문만. 마음을 캐묻지 않는다.
+//  정책: 대부분은 시간대와 상관없는 "하루 전체" 질문(그 시간대 이야기만 쓰고 끝나지 않게).
+//  오늘을 볼 때 4일에 하루쯤만 지금 시간대 질문을 섞는다. 지난 날은 "오늘" → "이날"로 바꿔 보여 준다.
+//  날짜 순서대로 한 바퀴를 다 돈 뒤에야 같은 질문이 다시 나온다.
+//  있었던 일을 떠올리게 하는 가벼운 질문만. 마음을 캐묻거나 부정적인 걸 끌어내지 않는다.
 //
 
 import Foundation
@@ -15,71 +17,83 @@ enum DayQuestions {
         isToday ? "오늘은 어떤\n하루였어요?" : "이날은 어떤\n하루였어요?"
     }
 
-    /// 시간대별 질문. 밤 묶음은 지난 날에도 쓰므로 "오늘"을 넣지 않는다
-    static let pool: [Slot: [String]] = [
-        .morning: [
-            "오늘 아침은\n뭐 먹었어요?",
-            "몇 시쯤\n일어났어요?",
-            "오늘 아침엔\n뭐부터 했어요?",
-            "아침 커피는\n어디서 마셨어요?",
-            "아침에 처음 간 곳은\n어디였어요?",
-            "오늘 아침\n날씨는 어땠어요?",
-        ],
-        .lunch: [
-            "오늘 점심은\n누구랑 먹었어요?",
-            "점심 메뉴는\n뭐였어요?",
-            "점심 먹은 곳은\n어디였어요?",
-            "점심시간엔\n뭐 하면서 쉬었어요?",
-            "오전엔\n뭘 했어요?",
-            "점심 먹고\n어디 들렀어요?",
-        ],
-        .afternoon: [
-            "오후엔 주로\n어디에 있었어요?",
-            "오늘 오후엔\n뭘 했어요?",
-            "오후에 만난 사람이\n있어요?",
-            "간식이나 커피는\n챙겨 먹었어요?",
-            "오후에 들른 곳이\n있어요?",
-            "오늘 가장 오래\n한 일은 뭐예요?",
-        ],
-        .dinner: [
-            "저녁은\n뭐 먹었어요?",
-            "저녁은 누구랑\n같이 했어요?",
-            "오늘 저녁엔\n어디에 있었어요?",
-            "저녁 먹고\n뭐 했어요?",
-            "돌아오는 길에\n들른 곳 있어요?",
-            "집에는\n몇 시쯤 왔어요?",
-        ],
-        .night: [
-            "하루를 어떻게\n마무리했어요?",
-            "자기 전에\n뭐 했어요?",
-            "제일 맛있게 먹은 건\n뭐였어요?",
-            "누구랑 가장 많이\n이야기했어요?",
-            "가장 오래 머문 곳은\n어디였어요?",
-            "기억해 두고 싶은\n장면이 있어요?",
-        ],
+    /// 하루 전체 질문 (대부분 이쪽)
+    static let dayPool: [String] = [
+        "가장 기억에 남는\n순간은 뭐였어요?",
+        "오늘 처음 해 본 일이\n있어요?",
+        "오늘 웃었던 순간이\n있어요?",
+        "제일 맛있게 먹은 건\n뭐였어요?",
+        "누구랑 가장 많이\n이야기했어요?",
+        "가장 오래 머문 곳은\n어디였어요?",
+        "오늘 들은 노래 중에\n기억나는 게 있어요?",
+        "사진으로 남긴 게\n있어요?",
+        "오늘 하루를 한 단어로\n말하면요?",
+        "뜻밖이었던 일이\n있었어요?",
+        "누군가에게 고마웠던\n일이 있어요?",
+        "오늘 걷다가 본 것 중\n기억나는 게 있어요?",
+        "오늘 산 것 중에\n기억나는 게 있어요?",
+        "오늘 연락한 사람이\n있어요?",
+        "평소랑 달랐던 게\n있었어요?",
+        "오늘 가장 바빴던 때는\n언제였어요?",
+        "잠깐이라도 쉰 순간이\n있었어요?",
+        "오늘 다닌 길을\n떠올려 볼까요?",
+        "오늘 처음 가 본 곳이\n있어요?",
+        "오늘 마신 것 중에\n제일 좋았던 건요?",
+        "누구를 만났는지부터\n적어 볼까요?",
+        "오늘 끝낸 일이\n있어요?",
+        "오늘 본 영상이나 책이\n있어요?",
+        "날씨 때문에 달라진 게\n있었어요?",
+        "오늘 칭찬받거나\n칭찬한 일이 있어요?",
+        "기억해 두고 싶은\n장면이 있어요?",
+        "오늘 가장 편했던\n순간은요?",
+        "오늘 몸을 움직인 일이\n있어요?",
+        "혼자 있던 시간엔\n뭐 했어요?",
+        "오늘 대화 중에\n기억나는 말이 있어요?",
+        "다시 해 보고 싶은 게\n있었어요?",
     ]
 
-    /// 오늘이면 지금 시각의 시간대, 지난 날(과 앞날)은 밤
+    /// 시간대 질문 (적게. 오늘을 볼 때 가끔만)
+    static let slotPool: [Slot: [String]] = [
+        .morning: ["오늘 아침은\n뭐 먹었어요?", "아침에 처음 간 곳은\n어디였어요?"],
+        .lunch: ["오늘 점심은\n누구랑 먹었어요?", "점심 메뉴는\n뭐였어요?"],
+        .afternoon: ["오후엔 주로\n어디에 있었어요?"],
+        .dinner: ["저녁은 누구랑\n같이 했어요?", "저녁 먹고\n뭐 했어요?"],
+        .night: ["자기 전에\n뭐 했어요?"],
+    ]
+
+    /// 다섯 점 중 칠할 시간대: 오늘이면 지금 시각, 지난 날(과 앞날)은 밤
     static func group(for date: Date, now: Date = .now) -> Slot {
         Calendar.current.isDate(date, inSameDayAs: now) ? Slot.from(minutes: now.minutesOfDay) : .night
     }
 
-    /// 그날의 질문. 날짜를 씨앗으로 고르므로 다시 열어도 같다
+    /// 오늘이면서 4일에 하루쯤만 시간대 질문
+    static let slotQuestionEvery = 4
+
+    /// 그날의 질문. 날짜로 고르므로 다시 열어도 같다
     static func question(for date: Date, now: Date = .now) -> String {
-        let questions = pool[group(for: date, now: now)] ?? []
-        guard !questions.isEmpty else { return welcome(isToday: false) }
-        return questions[seed(of: date) % questions.count]
+        let isToday = Calendar.current.isDate(date, inSameDayAs: now)
+        let n = dayNumber(of: date)
+        if isToday, n % slotQuestionEvery == 0, let slotQuestions = slotPool[Slot.from(minutes: now.minutesOfDay)], !slotQuestions.isEmpty {
+            return slotQuestions[(n / slotQuestionEvery) % slotQuestions.count]
+        }
+        // 서로소 보폭으로 걸으면 한 바퀴(질문 수만큼의 날)를 다 돌기 전엔 겹치지 않는다
+        let question = dayPool[(n * stride) % dayPool.count]
+        return isToday ? question : question.replacingOccurrences(of: "오늘", with: "이날")
     }
 
-    /// 날짜 → 고정된 수 (yyyyMMdd를 섞는다. 앱을 다시 켜도 같아야 해서 hashValue는 쓰지 않는다)
-    static func seed(of date: Date) -> Int {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        var x = UInt64((c.year ?? 0) * 10_000 + (c.month ?? 0) * 100 + (c.day ?? 0))
-        x = (x ^ (x >> 16)) &* 0x45D9F3B
-        x = (x ^ (x >> 16)) &* 0x45D9F3B
-        x ^= x >> 16
-        return Int(x % 1_000_003)
+    /// 질문 수와 서로소인 보폭 (연속한 날에 비슷한 질문이 붙지 않게 건너뛴다)
+    static var stride: Int {
+        [11, 13, 17, 19, 23].first { gcd($0, dayPool.count) == 1 } ?? 1
     }
+
+    /// 날짜 → 2000-01-01부터 며칠째 (앱을 다시 켜도 같다)
+    static func dayNumber(of date: Date) -> Int {
+        let calendar = Calendar.current
+        let origin = calendar.date(from: DateComponents(year: 2000, month: 1, day: 1))!
+        return max(0, calendar.dateComponents([.day], from: origin, to: calendar.startOfDay(for: date)).day ?? 0)
+    }
+
+    private static func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
 }
 
 extension Slot {
