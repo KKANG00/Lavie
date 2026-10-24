@@ -3,6 +3,8 @@
 name = "lavie-search"
 main = "src/index.js"
 compatibility_date = "2026-10-01"
+workers_dev = true
+preview_urls = false
 
 # 기기(접속 IP)당 분당 요청 수 제한
 [[ratelimits]]

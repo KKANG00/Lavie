@@ -32,7 +32,9 @@ export default {
       },
     });
     if (!response.ok) {
-      return json({ error: "upstream", status: response.status }, 502);
+      // 네이버 오류 메시지(키 값은 들어 있지 않다)를 앞부분만 함께 돌려줘서 원인을 볼 수 있게 한다
+      const detail = (await response.text()).slice(0, 300);
+      return json({ error: "upstream", status: response.status, detail }, 502);
     }
     const data = await response.json();
     const places = (data.items ?? []).map(toPlace).filter(Boolean);
