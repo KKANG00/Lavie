@@ -338,6 +338,14 @@ struct SongEditSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var artist = ""
+    @State private var results: [SongResult] = []
+    @State private var isSearching = false
+    @State private var searchFailed = false
+
+    /// 검색어: 제목 + 가수
+    private var query: String {
+        [title, artist].map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
 
     var body: some View {
         NavigationStack {
@@ -346,8 +354,29 @@ struct SongEditSheet: View {
                     TextField("노래 제목", text: $title)
                     TextField("가수 (선택)", text: $artist)
                 } footer: {
-                    Text("기록할 때 노래를 언급하면 자동으로 채워져요.")
+                    Text("치는 대로 찾아요. 목록에 없으면 그대로 저장하면 돼요.")
                 }
+
+                if !query.isEmpty {
+                    Section {
+                        if results.isEmpty {
+                            HStack {
+                                Text(isSearching ? "찾는 중…" : searchFailed ? "지금은 검색할 수 없어요" : "찾은 노래가 없어요")
+                                    .font(LVFont.sans(14))
+                                    .foregroundStyle(Theme.muted)
+                                Spacer()
+                                if isSearching { ProgressView() }
+                            }
+                        }
+                        ForEach(results) { result in
+                            Button { pick(result) } label: { SongResultRow(result: result) }
+                                .buttonStyle(.plain)
+                        }
+                    } header: {
+                        Text("검색 결과")
+                    }
+                }
+
                 if entry.song != nil {
                     Section {
                         Button("음악 지우기", role: .destructive) {
@@ -370,11 +399,45 @@ struct SongEditSheet: View {
                         .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
+            // 입력이 0.3초 멈추면 검색한다. 새로 치면 이전 검색은 취소된다
+            .task(id: query) {
+                guard !query.isEmpty else { results = []; return }
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                isSearching = true
+                defer { isSearching = false }
+                do {
+                    let found = try await MusicSearch.search(query)
+                    guard !Task.isCancelled else { return }
+                    results = found
+                    searchFailed = false
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    results = []
+                    searchFailed = true
+                }
+            }
         }
         .onAppear {
             title = entry.song?.title ?? ""
             artist = entry.song?.artist ?? ""
         }
+    }
+
+    /// 검색 결과를 고르면 앨범아트 · 듣기 링크까지 함께 저장한다
+    private func pick(_ result: SongResult) {
+        if entry.colorIsUser != true { entry.colorHex = nil } // 새 앨범아트로 그날의 색을 다시 계산
+        entry.song = Song(
+            title: result.title,
+            artist: result.artist.isEmpty ? nil : result.artist,
+            source: .user,
+            appleMusicID: result.appleMusicID,
+            artworkURL: result.artworkURL,
+            trackURL: result.trackURL,
+            artworkSearched: true
+        )
+        entry.touch()
+        dismiss()
     }
 
     private func save() {
@@ -387,5 +450,35 @@ struct SongEditSheet: View {
         )
         entry.touch()
         dismiss()
+    }
+}
+
+/// 검색 결과 한 줄: 앨범아트 · 제목 · 가수
+private struct SongResultRow: View {
+    let result: SongResult
+
+    var body: some View {
+        HStack(spacing: 12) {
+            AsyncImage(url: result.artworkURL) { image in
+                image.resizable().scaledToFill()
+            } placeholder: {
+                Theme.chip
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(.rect(cornerRadius: 6))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(result.title)
+                    .font(LVFont.sans(15, .medium))
+                    .foregroundStyle(Theme.ink)
+                    .lineLimit(1)
+                Text(result.artist)
+                    .font(LVFont.sans(13))
+                    .foregroundStyle(Theme.muted)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(.rect)
+        .accessibilityElement(children: .combine)
     }
 }
