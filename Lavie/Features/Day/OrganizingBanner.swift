@@ -68,8 +68,8 @@ extension OrganizingBanner {
     /// 정리 중 문구: 오래 걸리면 안심시키는 말로
     static func progressTitle(elapsed: TimeInterval) -> String {
         switch elapsed {
-        case 20...: "거의 다 됐어요. 조금만 기다려 주세요"
-        case 10...: "오늘 하루가 알찼나 봐요. 꼼꼼히 정리하고 있어요…"
+        case 20...: "거의 다 됐어요. 조금만 기다려 주세요!"
+        case 10...: "오늘 하루가 알찼나 봐요. 꼼꼼히 정리하고 있어요."
         default: "하루를 정리하고 있어요…"
         }
     }
