@@ -204,6 +204,15 @@ struct CompactFormatTests {
 @MainActor
 @Suite(.serialized)
 struct OrganizeConsentTests {
+    /// 시뮬레이터 앱의 개발용 설정(정리 실패 흉내 · 상한 끄기 등)이 테스트 호스트에 남아 있으면 결과가 바뀐다 → 매번 지운다
+    init() {
+        for key in ["LVForceFailure", "LVMockParser", "LVOffline", "LVOfflineFor", "LVQuotaOff", "LVQuotaUsed", "LVSlowOrganize"] {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        // 시뮬레이터에서 오늘 정리 횟수를 다 썼으면 상한에 걸려 다른 상태를 못 본다
+        OrganizeQuota.shared.resetToday()
+    }
+
     @Test func declinedKeepsRawTextWithoutRunning() throws {
         let defaults = UserDefaults.standard
         let saved = defaults.string(forKey: OrganizeConsent.key)
