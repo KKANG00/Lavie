@@ -17,6 +17,8 @@ struct EmptyDayView: View {
     @State private var calendar = CalendarReminders()
     @State private var photos: [PhotoRef] = []
     @State private var isFirstRecord = false
+    /// 블록이 있는 날 수 (질문 단계: 적으면 넓은 질문, 쌓이면 하루 전체 · 시간대 질문)
+    @State private var recordedDays = 0
     /// 페이지(스크롤 뷰) 높이. 질문을 가운데쯤, 일정을 아래쪽에 두려고 잰다
     @State private var pageHeight: CGFloat = 0
 
@@ -53,7 +55,7 @@ struct EmptyDayView: View {
                 }
             }
             .accessibilityHidden(true)
-            Text(isFirstRecord ? DayQuestions.welcome(isToday: date.isToday) : DayQuestions.question(for: date))
+            Text(isFirstRecord ? DayQuestions.welcome(isToday: date.isToday) : DayQuestions.question(for: date, recordedDays: recordedDays))
                 .font(LVFont.sans(26, .bold))
                 .foregroundStyle(Theme.ink)
                 .lineSpacing(6)
@@ -155,7 +157,9 @@ struct EmptyDayView: View {
             }
         }
         #endif
-        isFirstRecord = ((try? modelContext.fetchCount(FetchDescriptor<DayEntry>())) ?? 0) == 0
+        let entries = (try? modelContext.fetch(FetchDescriptor<DayEntry>())) ?? []
+        isFirstRecord = entries.isEmpty
+        recordedDays = entries.filter { !$0.blocks.isEmpty }.count
         calendar.load(for: date)
     }
 }

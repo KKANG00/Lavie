@@ -3,8 +3,9 @@
 //  Lavie
 //
 //  빈 하루 가운데에 보여 줄 한 줄 질문 (디자인 "빈 하루 D").
-//  정책: 대부분은 시간대와 상관없는 "하루 전체" 질문(그 시간대 이야기만 쓰고 끝나지 않게).
-//  오늘을 볼 때 4일에 하루쯤만 지금 시간대 질문을 섞는다. 지난 날은 "오늘" → "이날"로 바꿔 보여 준다.
+//  단계: 기록이 하나도 없으면 환영 질문 → 기록한 날이 7일 전까지는 기록을 이끄는 넓은 질문(starterPool)
+//  → 그 뒤엔 "하루 전체" 질문(dayPool)에 오늘을 볼 때 4일에 하루쯤 지금 시간대 질문을 섞는다.
+//  지난 날은 "오늘" → "이날"로 바꿔 보여 준다.
 //  날짜 순서대로 한 바퀴를 다 돈 뒤에야 같은 질문이 다시 나온다.
 //  있었던 일을 떠올리게 하는 가벼운 질문만. 마음을 캐묻거나 부정적인 걸 끌어내지 않는다.
 //
@@ -17,7 +18,22 @@ enum DayQuestions {
         isToday ? "오늘은 어떤\n하루였어요?" : "이날은 어떤\n하루였어요?"
     }
 
-    /// 하루 전체 질문 (대부분 이쪽)
+    /// 기록이 아직 적을 때: 하루를 통째로 털어놓게 하는 넓은 질문
+    static let starterPool: [String] = [
+        "오늘 하루는\n어땠어요?",
+        "오늘 있었던 일,\n생각나는 대로 들려주세요",
+        "오늘은 어디\n다녀왔어요?",
+        "오늘 누구를\n만났어요?",
+        "오늘은 뭘\n먹었어요?",
+        "오늘 가장 기억에\n남는 건요?",
+        "오늘 하루, 짧게라도\n남겨 볼까요?",
+        "오늘은 뭐 하면서\n보냈어요?",
+    ]
+
+    /// 기록한 날이 이만큼 쌓이면 starterPool → dayPool
+    static let starterUntilDays = 7
+
+    /// 기록이 쌓인 뒤: 하루 전체 질문 (대부분 이쪽)
     static let dayPool: [String] = [
         "가장 기억에 남는\n순간은 뭐였어요?",
         "오늘 처음 해 본 일이\n있어요?",
@@ -70,9 +86,13 @@ enum DayQuestions {
     static let slotQuestionEvery = 4
 
     /// 그날의 질문. 날짜로 고르므로 다시 열어도 같다
-    static func question(for date: Date, now: Date = .now) -> String {
+    static func question(for date: Date, recordedDays: Int = starterUntilDays, now: Date = .now) -> String {
         let isToday = Calendar.current.isDate(date, inSameDayAs: now)
         let n = dayNumber(of: date)
+        if recordedDays < starterUntilDays {
+            let question = starterPool[n % starterPool.count]
+            return isToday ? question : question.replacingOccurrences(of: "오늘", with: "이날")
+        }
         if isToday, n % slotQuestionEvery == 0, let slotQuestions = slotPool[Slot.from(minutes: now.minutesOfDay)], !slotQuestions.isEmpty {
             return slotQuestions[(n / slotQuestionEvery) % slotQuestions.count]
         }

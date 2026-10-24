@@ -58,6 +58,19 @@ struct DayQuestionsTests {
         #expect((1...19).allSatisfy { !slotQuestions.contains(DayQuestions.question(for: at($0, 0), now: at(20, 12, 30))) })
     }
 
+    @Test func fewRecordsGetBroadQuestions() {
+        let now = at(20, 12, 30)
+        let starters = Set(DayQuestions.starterPool)
+        for d in 1...20 {
+            let q = DayQuestions.question(for: at(d, 0), recordedDays: 3, now: now)
+            let original = q.replacingOccurrences(of: "이날", with: "오늘")
+            #expect(starters.contains(original))
+        }
+        // 쌓이면 넓은 질문 대신 하루 전체 · 시간대 질문
+        let later = DayQuestions.question(for: at(19, 0), recordedDays: 30, now: now).replacingOccurrences(of: "이날", with: "오늘")
+        #expect(!starters.contains(later))
+    }
+
     @Test func welcomeQuestion() {
         #expect(DayQuestions.welcome(isToday: true).contains("오늘"))
         #expect(DayQuestions.welcome(isToday: false).contains("이날"))
