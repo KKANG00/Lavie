@@ -99,6 +99,9 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVTab collect` / `trips` | 시작 탭 지정 |
 | `-LVCollectMode map` | 모아보기를 지도로 |
 | `-LVOpenTrip YES` | 첫 여행 상세를 연다 |
+| `-LVEmptyToday YES` | 오늘 샘플 기록을 지우고 시작 (기록이 있는 상태에서 오늘 빈 하루 확인용) |
+| `-LVFakeDayPhotos N` | 빈 하루에 자리 표시 사진 N장을 보여 준다 (사진 권한 없이 "오늘 찍은 사진" 줄 확인용) |
+| `-didSeedSampleData YES` | 샘플 데이터를 넣지 않는다. 새로 설치하고 쓰면 기록이 하나도 없는 첫 실행 화면 |
 | `-LVSkipOnboarding YES` | 온보딩을 건너뛴다 (개발 빌드는 실행할 때마다 온보딩이 뜬다) |
 | `-LVShowTips YES` | 팁(TipKit)을 조건과 상관없이 모두 띄운다 |
 | `-LVHideTips YES` | 팁을 모두 숨긴다 (화면 캡처용) |

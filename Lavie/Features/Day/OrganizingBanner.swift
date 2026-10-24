@@ -399,33 +399,41 @@ private struct UnorganizedRecord: View {
     }
 }
 
-/// 정리 전 하루의 다섯 칸 (이름만, 낮게). 정리 중이면 채워질 자리를 막대로 보여 준다
+/// 상태 카드 아래 (디자인 "흐린 뼈대"): 정리되면 채워질 시간대 섹션 모양을 흐리게, 아래로 갈수록 옅게.
+/// 불러오는 중처럼 보이지 않게 움직임 없이 둔다. 누를 곳은 없다
 struct PendingSlotRows: View {
-    var loading = false
+    private static let opacities: [Double] = [0.6, 0.46, 0.34, 0.24, 0.16]
+    private static let barWidths: [CGFloat] = [0.62, 0.44, 0.54, 0.48, 0.58]
 
     var body: some View {
-        VStack(spacing: loading ? 6 : 5) {
+        VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(Slot.allCases.enumerated()), id: \.element) { index, slot in
-                HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(slot.title)
-                        .frame(width: loading ? 64 : nil, alignment: .leading)
-                    if loading {
-                        Capsule()
-                            .fill(Theme.ink.opacity(0.1))
-                            .frame(width: [140, 100, 120, 90, 110][index % 5], height: 8)
-                    }
+                        .font(LVFont.sans(13, .semibold))
+                        .foregroundStyle(slot.ink)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(slot.ink.opacity(0.13), in: .rect(cornerRadius: 6))
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(Theme.card)
+                        .frame(height: 36)
+                        .overlay(alignment: .leading) {
+                            GeometryReader { proxy in
+                                Capsule()
+                                    .fill(Theme.ink.opacity(0.09))
+                                    .frame(width: (proxy.size.width - 28) * Self.barWidths[index], height: 8)
+                                    .frame(maxHeight: .infinity)
+                                    .padding(.leading, 14)
+                            }
+                        }
+                        .padding(7)
+                        .background(slot.tint, in: .rect(cornerRadius: 14))
                 }
-                    .font(LVFont.sans(14, .semibold))
-                    .foregroundStyle(slot.ink)
-                    .padding(.horizontal, 14)
-                    .frame(maxWidth: .infinity, minHeight: loading ? 40 : 30, alignment: .leading)
-                    .background(slot.tint, in: .rect(cornerRadius: 12))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(slot.ink.opacity(0.33), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    )
+                .opacity(Self.opacities[index])
             }
         }
+        .padding(.top, 6)
         .accessibilityHidden(true)
     }
 }

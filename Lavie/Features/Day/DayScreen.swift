@@ -257,12 +257,10 @@ struct DayScreen: View {
         } else if entry?.pendingInput == nil {
             emptyDay
         } else if let entry {
-            // 정리 전 · 실패 · 연결 기다림: 칸 이름만. 다시 연결돼 정리 중이면 채워질 자리를 보여 준다
+            // 정리 전 · 실패 · 연결 기다림 · 다시 연결돼 정리 중: 채워질 칸 모양을 흐리게
             let organizer = DayOrganizer.shared
-            if !organizer.isRunning(entry) {
+            if !organizer.isRunning(entry) || organizer.isResumed(entry) {
                 PendingSlotRows()
-            } else if organizer.isResumed(entry) {
-                PendingSlotRows(loading: true)
             }
         }
     }

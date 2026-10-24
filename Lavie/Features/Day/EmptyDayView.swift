@@ -2,83 +2,90 @@
 //  EmptyDayView.swift
 //  Lavie
 //
-//  기록이 없는 날 (디자인 "빈 하루 A"): 안내 카드 + 다섯 칸 질문 + 오늘 일정.
-//  그날 찍은 사진이 있으면 그 시간대 칸에 시각 · 장수 · 썸네일을 먼저 보여준다.
-//  사진 · 캘린더 권한은 여기서 먼저 묻지 않는다. 캘린더만 허용 버튼을 둔다.
+//  기록이 없는 날 (디자인 "빈 하루 D 한 줄 질문"): 가운데 다섯 점 + 질문 하나, 아래엔 그날 사진 · 일정.
+//  질문은 DayQuestions에서 날짜로 고른다. 기록이 하나도 없으면(첫 실행) 고정된 환영 질문.
+//  사진 · 캘린더 권한은 여기서 먼저 묻지 않는다. 사진은 이미 허용돼 있을 때만, 캘린더만 허용 버튼을 둔다.
 //
 
+import SwiftData
 import SwiftUI
 
 struct EmptyDayView: View {
     let date: Date
+    @Environment(\.modelContext) private var modelContext
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
     @State private var calendar = CalendarReminders()
     @State private var photos: [PhotoRef] = []
+    @State private var isFirstRecord = false
+    /// 페이지(스크롤 뷰) 높이. 질문을 가운데쯤, 일정을 아래쪽에 두려고 잰다
+    @State private var pageHeight: CGFloat = 0
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            intro
-            VStack(spacing: 8) {
-                ForEach(Slot.allCases) { slot in
-                    slotRow(slot)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            Spacer(minLength: 28)
+            question
+            Spacer(minLength: 36)
+            VStack(alignment: .leading, spacing: 18) {
+                if !photos.isEmpty { photoStrip }
+                if showCalendarReminders { schedule }
             }
-            if showCalendarReminders {
-                schedule
-            }
+        }
+        // 날짜 머리 · 아래 여백만큼 빼서 한 화면에 맞춘다 (내용이 길면 그냥 스크롤)
+        .frame(maxWidth: .infinity, minHeight: max(0, pageHeight - 86), alignment: .topLeading)
+        .background {
+            Color.clear
+                .containerRelativeFrame(.vertical)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
         }
         .onAppear(perform: reload)
         .onChange(of: date) { reload() }
     }
 
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("오늘 하루를 말해 보세요")
-                .font(LVFont.sans(19, .bold))
+    /// 다섯 점 + 질문 + 한 줄 안내
+    private var question: some View {
+        let active = DayQuestions.group(for: date)
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 5) {
+                ForEach(Array(Slot.allCases.enumerated()), id: \.element) { index, slot in
+                    Capsule()
+                        .fill(isFirstRecord || slot == active ? Theme.dayDots[index] : Theme.line)
+                        .frame(width: 18, height: 6)
+                }
+            }
+            .accessibilityHidden(true)
+            Text(isFirstRecord ? DayQuestions.welcome(isToday: date.isToday) : DayQuestions.question(for: date))
+                .font(LVFont.sans(26, .bold))
                 .foregroundStyle(Theme.ink)
-            Text("있었던 일을 편하게 쓰거나 말하면 아래 다섯 칸에 시간대별로 정리돼요. 하루요약도 함께 써 드려요.")
-                .font(LVFont.sans(14))
+                .lineSpacing(6)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(isFirstRecord
+                 ? "생각나는 대로 적으면 아침부터 밤까지 다섯 칸에 나눠 정리해 드려요. 말로 해도 돼요."
+                 : "한 줄이어도 괜찮아요. 나머지는 생각나는 만큼만.")
+                .font(LVFont.sans(15))
                 .foregroundStyle(Theme.ink2)
-                .lineSpacing(4)
+                .lineSpacing(5)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.card, in: .rect(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
+        .padding(.horizontal, 12)
     }
 
-    private func slotRow(_ slot: Slot) -> some View {
-        let slotPhotos = photos.filter { Slot.from(minutes: $0.takenAt.minutesOfDay) == slot }
-        return HStack(spacing: 12) {
-            Text(slot.title)
-                .font(LVFont.sans(15, .semibold))
-                .foregroundStyle(slot.ink)
-                .frame(width: 64, alignment: .leading)
-            if let first = slotPhotos.first {
-                Text("\(first.takenAt.koString("HH:mm")) · 사진 \(slotPhotos.count)장")
-                    .font(LVFont.sans(14))
-                    .foregroundStyle(Theme.muted)
-                Spacer(minLength: 0)
-                HStack(spacing: 4) {
-                    ForEach(slotPhotos.prefix(3), id: \.localIdentifier) { photo in
-                        PhotoThumb(photo: photo, size: 30)
+    /// 그날 찍은 사진 (사진 권한이 이미 있을 때만, 없으면 줄째 숨김)
+    private var photoStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(date.isToday ? "오늘" : "이날") 찍은 사진 \(photos.count)장")
+                .font(LVFont.sans(13))
+                .foregroundStyle(Theme.muted)
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(photos, id: \.localIdentifier) { photo in
+                        PhotoThumb(photo: photo, size: 56)
                     }
                 }
-            } else {
-                Text(slot.emptyQuestion)
-                    .font(LVFont.sans(14))
-                    .foregroundStyle(Theme.muted)
-                Spacer(minLength: 0)
             }
+            .scrollIndicators(.hidden)
+            .scrollClipDisabled()
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 50)
-        .background(slot.tint, in: .rect(cornerRadius: 16))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(slot.ink.opacity(0.33), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-        )
-        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder
@@ -139,19 +146,16 @@ struct EmptyDayView: View {
 
     private func reload() {
         photos = PhotoLibrary.access.canRead ? PhotoLibrary.dayPhotos(for: date) : []
-        calendar.load(for: date)
-    }
-}
-
-extension Slot {
-    /// 빈 칸에 보여줄 질문
-    var emptyQuestion: String {
-        switch self {
-        case .morning: "몇 시에 일어났어요?"
-        case .lunch: "점심은 뭐 먹었어요?"
-        case .afternoon: "어디에 있었어요?"
-        case .dinner: "누구랑 먹었어요?"
-        case .night: "하루를 어떻게 마무리했어요?"
+        #if DEBUG
+        // 시뮬레이터 확인용: -LVFakeDayPhotos N → 사진 권한 없이 자리 표시 사진 N장
+        let fake = UserDefaults.standard.integer(forKey: "LVFakeDayPhotos")
+        if fake > 0 {
+            photos = (0..<fake).map { i in
+                PhotoRef(localIdentifier: "sample-fake-\(i)", takenAt: date.addingTimeInterval(Double(9 * 60 + i * 97) * 60))
+            }
         }
+        #endif
+        isFirstRecord = ((try? modelContext.fetchCount(FetchDescriptor<DayEntry>())) ?? 0) == 0
+        calendar.load(for: date)
     }
 }
