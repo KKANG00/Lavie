@@ -192,7 +192,7 @@ final class DayOrganizer {
                 // 그날 사진: 처음이면 여기서 권한을 묻는다. 시각 · 대략 위치만 정리에 쓰고, 정리 후 블록에 붙인다
                 if usesPhotos, PhotoLibrary.access == .notDetermined { _ = await PhotoLibrary.requestAccess() }
                 let dayPhotos = usesPhotos ? PhotoLibrary.dayPhotos(for: entry.date) : []
-                let context = DayContext.make(date: entry.date, entry: entry, newInput: text, photos: dayPhotos)
+                let context = DayContext.make(date: entry.date, entry: entry, newInput: text, photos: dayPhotos, tone: .current)
                 let patch = try await makeParser().parse(context)
                 if patch.notADay { throw DayParserError.notADay }
                 DayComposer.apply(patch, to: entry, context: context, resolver: NamePlaceResolver())

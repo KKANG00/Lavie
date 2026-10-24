@@ -2,7 +2,7 @@
 //  SettingsScreen.swift
 //  Lavie
 //
-//  하루 정리 동의 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · iCloud 동기화 · 개발용
+//  하루 정리 동의 · 하루요약 말투 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · iCloud 동기화 · 개발용
 //
 
 import AVFoundation
@@ -30,6 +30,7 @@ struct SettingsScreen: View {
     @State private var weatherLegalURL: URL?
     @State private var confirmReset = false
     @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
+    @AppStorage(SummaryTone.key) private var summaryTone: SummaryTone = .default
     @State private var lock = AppLock.shared
     @State private var lockOn = AppLock.shared.isEnabled
     @State private var lockError: String?
@@ -43,6 +44,16 @@ struct SettingsScreen: View {
                     Toggle("하루 정리", isOn: Binding(get: { consent == .accepted }, set: setOrganize))
                 } footer: {
                     Text("켜면 기록할 때 " + OrganizeDisclosure.sentence + " 끄면 아무것도 보내지 않고 글을 그대로 저장해요.")
+                }
+
+                Section {
+                    NavigationLink {
+                        SummaryTonePicker(tone: $summaryTone)
+                    } label: {
+                        LabeledContent("하루요약 말투", value: summaryTone.name)
+                    }
+                } footer: {
+                    Text("다음 정리부터 이 말투로 요약해요. 이미 있는 요약은 그대로예요.")
                 }
 
                 Section {
@@ -246,6 +257,46 @@ private struct PermissionRow: View {
         } label: {
             Label(title, systemImage: icon)
         }
+    }
+}
+
+/// 하루요약 말투 고르기: 이름 아래 예문을 보여줘서 고르기 전에 차이를 본다
+private struct SummaryTonePicker: View {
+    @Binding var tone: SummaryTone
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(SummaryTone.allCases) { option in
+                    Button {
+                        tone = option
+                    } label: {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(option.name)
+                                    .foregroundStyle(Theme.ink)
+                                Text(option.example)
+                                    .font(.footnote)
+                                    .foregroundStyle(Theme.ink2)
+                            }
+                            Spacer()
+                            if option == tone {
+                                Image(systemName: "checkmark")
+                                    .fontWeight(.semibold)
+                                    .foregroundStyle(.tint)
+                            }
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(option == tone ? .isSelected : [])
+                }
+            } footer: {
+                Text("하루요약 한 문장에만 적용돼요. 시간대별 기록 내용은 그대로예요.")
+            }
+        }
+        .navigationTitle("하루요약 말투")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

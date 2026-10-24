@@ -238,3 +238,50 @@ struct OrganizeConsentTests {
         #expect(entry.blocks.isEmpty)
     }
 }
+
+/// 하루요약 말투: 매 호출 프롬프트에 한 줄만 더해지고, 캐시되는 instructions는 그대로
+@MainActor
+struct SummaryToneTests {
+    let date = Date(timeIntervalSince1970: 1_790_000_000).startOfDay
+
+    @Test func promptHasToneLineForEachPreset() {
+        for tone in SummaryTone.allCases {
+            let prompt = DayContext.make(date: date, entry: nil, newInput: "산책했어", photos: [], tone: tone).prompt
+            let lines = prompt.components(separatedBy: "\n")
+            #expect(lines[1] == tone.promptLine)
+            #expect(lines[1].hasPrefix("[요약 말투] "))
+            #expect(lines[1].contains(tone.example))
+            #expect(lines.filter { $0.hasPrefix("[요약 말투]") }.count == 1)
+            #expect(!DayContext.instructions.contains("[요약 말투]"))
+        }
+    }
+
+    @Test func toneOnlyAddsOneLine() {
+        let plain = DayContext.make(date: date, entry: nil, newInput: "산책했어", photos: []).prompt
+        let withoutTone = plain.components(separatedBy: "\n").filter { !$0.hasPrefix("[요약 말투]") }
+        // 예전 프롬프트: 날짜 · [새 입력] · 글
+        #expect(withoutTone == ["날짜 \(date.koString("yyyy-MM-dd EEE"))", "[새 입력]", "산책했어"])
+        for tone in SummaryTone.allCases {
+            let other = DayContext.make(date: date, entry: nil, newInput: "산책했어", photos: [], tone: tone).prompt
+            #expect(other.replacingOccurrences(of: tone.promptLine, with: SummaryTone.default.promptLine) == plain)
+        }
+    }
+
+    @Test func storedToneFallsBackToDefault() {
+        let defaults = UserDefaults.standard
+        let saved = defaults.string(forKey: SummaryTone.key)
+        defer { defaults.set(saved, forKey: SummaryTone.key) }
+        defaults.set("memo", forKey: SummaryTone.key)
+        #expect(SummaryTone.current == .memo)
+        defaults.set("없는값", forKey: SummaryTone.key)
+        #expect(SummaryTone.current == .plain)
+        defaults.removeObject(forKey: SummaryTone.key)
+        #expect(SummaryTone.current == .plain)
+    }
+
+    @Test func namesAreUniqueAndFriendly() {
+        let names = SummaryTone.allCases.map(\.name)
+        #expect(Set(names).count == 5)
+        #expect(!names.contains { $0.contains("체") })
+    }
+}

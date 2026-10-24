@@ -13,7 +13,8 @@ import FoundationModels
 
 @Generable
 nonisolated struct DayPatch: Sendable {
-    @Guide(description: "하루 전체를 한 문장(60자 이내)으로 요약. 기존 블록 + 새 입력 기준. 한 일만 나열하지 말고 그날의 감정 · 느낌을 간단히 담는다")
+    /// 문장 끝(말투)은 정하지 않는다. 프롬프트의 [요약 말투] 줄을 따르게 한다
+    @Guide(description: "하루 전체를 한 문장(60자 이내)으로 요약. 기존 블록 + 새 입력 기준. 한 일만 나열하지 말고 그날의 감정 · 느낌도 간단히 담는다. 말투 · 문장 끝은 [요약 말투]를 따른다")
     var summary: String
 
     /// 모델이 changes를 한두 개만 내고 끝내는 경우가 있어(실측) 먼저 개수를 세게 한다

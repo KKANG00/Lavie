@@ -6,6 +6,7 @@
 //  TEST_RUNNER_LAVIE_EVAL=1 xcodebuild test ... -only-testing:LavieTests/EvalTests
 //  선택: TEST_RUNNER_LAVIE_EVAL_SAMPLES=id1,id2   TEST_RUNNER_LAVIE_EVAL_MODELS=haiku,sonnet
 //        TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1,v2     TEST_RUNNER_LAVIE_EVAL_RUNS=3
+//        TEST_RUNNER_LAVIE_EVAL_TONE=memo (하루요약 말투, SummaryTone rawValue. 없으면 기본)
 //  결과: /tmp/claude-501/eval/results.jsonl (한 줄 = 한 번 실행), 샘플별 원본은 runs/
 //
 
@@ -22,6 +23,7 @@ private let env = ProcessInfo.processInfo.environment
 struct EvalTests {
     static let outputDir = URL(fileURLWithPath: "/tmp/claude-501/eval")
     static var concurrency: Int { Int(env["LAVIE_EVAL_CONCURRENCY"] ?? "6") ?? 6 }
+    static var tone: SummaryTone { env["LAVIE_EVAL_TONE"].flatMap(SummaryTone.init(rawValue:)) ?? .default }
 
     struct Job: Sendable {
         let sample: EvalSample
@@ -79,6 +81,7 @@ struct EvalTests {
     @MainActor
     static func runOne(_ job: Job) async -> EvalResult {
         var result = EvalResult(sample: job.sample.id, model: job.model, prompt: job.prompt, run: job.run)
+        result.tone = tone.rawValue
         var lastRaw = TextBox()
         do {
             let container = try ModelContainer(
@@ -98,7 +101,7 @@ struct EvalTests {
             // 속도 실험 설정: medium = 추론 강도 medium, compact = 한 줄 형식
             parser.effort = job.model.contains("medium") || job.model.contains("Medium") ? .medium : nil
 
-            let context = DayContext.make(date: entry.date, entry: entry, newInput: job.sample.input, photos: [])
+            let context = DayContext.make(date: entry.date, entry: entry, newInput: job.sample.input, photos: [], tone: tone)
             let started = Date.now
             let patch: DayPatch
             if job.model == "ondevice" {
@@ -130,7 +133,7 @@ struct EvalTests {
             result.failures = grade.failures
             result.summary = entry.summary ?? ""
             result.mood = entry.mood?.emoji ?? ""
-            result.transcript = (["# \(job.sample.id) · \(job.model) · \(job.prompt) · run \(job.run)",
+            result.transcript = (["# \(job.sample.id) · \(job.model) · \(job.prompt) · \(tone.rawValue) · run \(job.run)",
                                   "요약 \(result.summary)",
                                   "기분 \(result.mood)  음악 \(entry.song?.displayText ?? "-")  날씨 \(entry.weather?.condition.label ?? "-")",
                                   "실패 \(grade.failures.joined(separator: " / "))",
@@ -158,6 +161,7 @@ struct EvalResult: Codable, Sendable {
     var outputTokens = 0
     var summary = ""
     var mood = ""
+    var tone = ""
     /// 하루 이야기가 아니라고 답했는지 (실제 기록 샘플이면 잘못 걸러진 것)
     var notADay = false
     var error: String?
@@ -168,7 +172,7 @@ struct EvalResult: Codable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case sample, model, prompt, run, passed, total, failures, seconds, inputTokens, outputTokens, summary, mood, notADay, error
+        case sample, model, prompt, run, passed, total, failures, seconds, inputTokens, outputTokens, summary, mood, tone, notADay, error
     }
 }
 

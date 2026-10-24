@@ -6,6 +6,7 @@
 //  - 기존 블록: UUID · JSON 대신 한 줄 요약 + 짧은 id(b1…)
 //  - 이전 원문은 보내지 않는다. 기존 블록이 이미 그 내용을 담고 있다.
 //  - 사진: 30분 · 소수 둘째 자리 좌표로 묶어서 개수만 (최대 maxPhotoLines줄)
+//  - 요약 말투: 여기(매 호출 프롬프트)에 한 줄. instructions는 캐시되니 건드리지 않는다
 //
 
 import Foundation
@@ -46,8 +47,8 @@ struct DayContext {
     → changes: [{"action":"update","food":"","kind":"activity","people":["민지","준호"],"place":"","slot":"dinner","target":"b1","text":"","time":""},{"action":"add","food":"","kind":"activity","people":[],"place":"집","slot":"night","target":"","text":"집에서 넷플릭스","time":""}]
     """
 
-    static func make(date: Date, entry: DayEntry?, newInput: String, photos: [PhotoRef]) -> DayContext {
-        var lines = ["날짜 \(date.koString("yyyy-MM-dd EEE"))"]
+    static func make(date: Date, entry: DayEntry?, newInput: String, photos: [PhotoRef], tone: SummaryTone = .default) -> DayContext {
+        var lines = ["날짜 \(date.koString("yyyy-MM-dd EEE"))", tone.promptLine]
         var map: [String: Block] = [:]
 
         // 하루 요약: 기분 · 음악이 이미 있으면 한 줄로 알려준다
