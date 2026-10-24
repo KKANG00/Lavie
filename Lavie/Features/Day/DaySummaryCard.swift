@@ -214,9 +214,11 @@ struct DaySummaryCard: View {
 }
 
 /// 검은 LP 판: 홈 결 + 가운데 앨범아트 라벨 + 구멍
-private struct VinylRecord: View {
+struct VinylRecord: View {
     let artworkURL: URL?
     let diameter: CGFloat
+    /// 미리 받아 둔 앨범아트 (공유 카드: ImageRenderer는 AsyncImage를 그리지 못한다)
+    var image: UIImage?
 
     var body: some View {
         let label = diameter * 0.36
@@ -234,7 +236,9 @@ private struct VinylRecord: View {
                     center: .center
                 ))
             Group {
-                if let artworkURL {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else if let artworkURL {
                     AsyncImage(url: artworkURL) { image in
                         image.resizable().scaledToFill()
                     } placeholder: {

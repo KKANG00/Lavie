@@ -116,6 +116,7 @@ struct DayScreen: View {
     private let moreTip = MoreMenuTip()
     @State private var showWipeConfirm = false
     @State private var showLayoutSheet = false
+    @State private var showShareEditor = false
     @AppStorage(DayLayout.photosKey) private var showsPhotos = true
     private let firstRecordTip = FirstRecordTip()
     @State private var collapsed: Set<Slot> = []
@@ -146,8 +147,13 @@ struct DayScreen: View {
             if isPaged, date == router.selectedDate, let seed = UserDefaults.standard.string(forKey: "LVSeedRecord") {
                 SampleData.seedRecordOnce(date, append: seed == "append", in: modelContext)
             }
+            // 시뮬레이터 확인용: -LVShareCard A|C|all → 공유 편집을 열고 카드 PNG를 쓴다
+            if UserDefaults.standard.string(forKey: "LVShareCard") != nil, isPaged, date == router.selectedDate { showShareEditor = true }
         }
         #endif
+        .sheet(isPresented: $showShareEditor) {
+            if let entry { ShareEditorSheet(entry: entry) }
+        }
         .sheet(isPresented: $showLayoutSheet) {
             DayLayoutSheet()
                 .presentationDetents([.medium])
@@ -177,7 +183,7 @@ struct DayScreen: View {
             }
         }
         .sheet(isPresented: $showMap) {
-            RouteMapSheet(title: date.koString("M월 d일 다닌 곳"), stops: RouteStop.stops(for: entry?.places ?? []))
+            RouteMapSheet(title: date.koString("M월 d일 다닌 곳"), stops: entry.map { RouteStop.stops(for: $0) } ?? [])
         }
         .sheet(isPresented: $showSpecialSheet) {
             if let entry {
@@ -316,28 +322,40 @@ struct DayScreen: View {
 
     @ViewBuilder
     private func routeCard(_ entry: DayEntry) -> some View {
-        let stops = RouteStop.stops(for: entry.places)
-        if !stops.isEmpty {
-            VStack(spacing: 0) {
-                RouteMap(stops: stops, showsLabels: false)
-                    .frame(height: 170)
-                    .allowsHitTesting(false)
-                HStack {
-                    Text("다닌 곳 \(Set(entry.places.map(\.name)).count)곳")
-                        .font(LVFont.sans(13))
-                        .foregroundStyle(Theme.ink2)
-                    Spacer()
-                    Button("지도 크게 보기") { showMap = true }
-                        .font(LVFont.sans(13, .semibold))
-                        .foregroundStyle(Theme.accent)
+        let stops = RouteStop.stops(for: entry)
+        Group {
+            if stops.isEmpty {
+                // 좌표가 하나도 없으면 지도 대신 확인 버튼만
+                UnconfirmedPlacesButton(blocks: entry.placesToConfirm)
+            } else {
+                VStack(spacing: 0) {
+                    RouteMap(stops: stops, showsLabels: false)
+                        .frame(height: 170)
+                        .allowsHitTesting(false)
+                    HStack {
+                        Text("다닌 곳 \(Set(entry.places.map(\.name)).count)곳")
+                            .font(LVFont.sans(13))
+                            .foregroundStyle(Theme.ink2)
+                        Spacer()
+                        Button("지도 크게 보기") { showMap = true }
+                            .font(LVFont.sans(13, .semibold))
+                            .foregroundStyle(Theme.accent)
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                    if !entry.placesToConfirm.isEmpty {
+                        UnconfirmedPlacesButton(blocks: entry.placesToConfirm)
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, 12)
+                    }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .background(Theme.card)
+                .clipShape(.rect(cornerRadius: Theme.radius))
+                .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
             }
-            .background(Theme.card)
-            .clipShape(.rect(cornerRadius: Theme.radius))
-            .overlay(RoundedRectangle(cornerRadius: Theme.radius).stroke(Theme.border))
         }
+        // 좌표 없는 장소를 사진 위치 · 지도 검색으로 뒤에서 채운다 (예전 기록 포함)
+        .task(id: entry.blocks.count) { PlaceLocator.shared.enqueue([entry]) }
     }
 
     // 기록이 없는 날엔 여행 만들기를 두지 않는다 (라비는 다녀온 뒤 기록하는 앱)
@@ -373,8 +391,7 @@ struct DayScreen: View {
                             }
                         }
                         Button("화면 꾸미기", systemImage: "slider.horizontal.3") { showLayoutSheet = true }
-                        Button("공유 카드 만들기 (v1.1)", systemImage: "square.and.arrow.up") {}
-                            .disabled(true)
+                        Button("공유 카드 만들기", systemImage: "square.and.arrow.up") { showShareEditor = true }
                         Button("다시 기록하기", systemImage: "arrow.counterclockwise", role: .destructive) {
                             showWipeConfirm = true
                         }

@@ -72,8 +72,47 @@ nonisolated struct Place: Codable, Hashable {
     var mapItemId: String?
     /// 지도 검색 후보가 애매하면 false → "확인 필요"
     var confirmed: Bool = true
+    // 아래는 나중에 더한 값이라 옵셔널 (예전 기록도 그대로 읽힌다)
+    /// 사용자가 "지도에서 빼기"를 했으면 true. 좌표 없음 · 핀 없음 · 다시 찾지 않는다
+    var noMapLink: Bool?
+    /// 이름으로 찾아봤는지 (못 찾아도 반복 검색하지 않도록)
+    var searched: Bool?
+    /// 블록 사진의 촬영 위치로 정한 좌표인지
+    var fromPhotos: Bool?
+    /// 고른 후보의 주소 (확인 시트에 보여 준다)
+    var address: String?
 
     var hasCoordinate: Bool { latitude != nil && longitude != nil }
+
+    var isOffMap: Bool { noMapLink == true }
+
+    /// 확인 시트를 거쳐야 하는 장소: 지도에서 빼지 않았고 아직 확인 안 됨
+    var needsConfirmation: Bool { !isOffMap && !confirmed }
+
+    /// 좌표를 찾아야 하는 장소: 지도에서 빼지 않았고, 좌표가 없고, 아직 찾아보지 않음
+    var needsLookup: Bool { !isOffMap && !hasCoordinate && searched != true }
+
+    /// 지도에서 빼기: 좌표를 지우고 다시 찾지 않는다
+    mutating func removeFromMap() {
+        latitude = nil
+        longitude = nil
+        mapItemId = nil
+        address = nil
+        fromPhotos = nil
+        noMapLink = true
+        confirmed = true
+    }
+
+    /// 사용자가 고른 위치로 확정한다 (이름은 기록 그대로 둔다)
+    mutating func confirm(latitude: Double, longitude: Double, mapItemId: String?, address: String?, fromPhotos: Bool = false) {
+        self.latitude = latitude
+        self.longitude = longitude
+        self.mapItemId = mapItemId
+        self.address = address
+        self.fromPhotos = fromPhotos ? true : nil
+        noMapLink = nil
+        confirmed = true
+    }
 }
 
 nonisolated struct Person: Codable, Hashable {

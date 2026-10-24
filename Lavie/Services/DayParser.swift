@@ -41,10 +41,17 @@ nonisolated struct MockDayParser: DayParser {
     }
 }
 
-/// 장소 이름 → 좌표. 5단계에서 MKLocalSearch 구현으로 바꾼다.
+/// 장소 이름 → Place. 좌표는 정리 뒤에 PlaceLocator가 사진 위치 · 지도 검색으로 채운다
 @MainActor
 protocol PlaceResolver {
     func resolve(_ name: String) -> Place
+}
+
+/// 실제 기록: 이름만 두고 "확인 필요". 좌표는 PlaceLocator가 채운다
+struct NamePlaceResolver: PlaceResolver {
+    func resolve(_ name: String) -> Place {
+        Place(name: name, confirmed: false)
+    }
 }
 
 /// 샘플 장소만 좌표를 알고, 나머지는 "확인 필요"

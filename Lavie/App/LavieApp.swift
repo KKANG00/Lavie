@@ -33,6 +33,8 @@ struct LavieApp: App {
             let container = try ModelContainer(for: schema, configurations: [modelConfiguration])
             #if DEBUG
             seedSampleDataOnFirstLaunch(container)
+            // 시뮬레이터 확인용: -LVStripPlaces YES → 장소 좌표를 지운다 (확인 시트 · 흐린 핀 확인)
+            if UserDefaults.standard.bool(forKey: "LVStripPlaces") { SampleData.stripPlaceCoordinates(in: container.mainContext) }
             #endif
             return container
         } catch {

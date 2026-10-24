@@ -28,7 +28,7 @@ final class DayOrganizer {
 
     private let network: NetworkMonitor
     private let makeParser: () -> DayParser
-    /// 정리할 때 그날 사진을 쓸지 (테스트에서는 끈다)
+    /// 정리할 때 그날 사진 · 장소 위치 찾기를 쓸지 (테스트에서는 끈다)
     private let usesPhotos: Bool
 
     init(network: NetworkMonitor = .shared, makeParser: @escaping () -> DayParser = DayParsers.make, usesPhotos: Bool = true) {
@@ -150,12 +150,16 @@ final class DayOrganizer {
                 let context = DayContext.make(date: entry.date, entry: entry, newInput: text, photos: dayPhotos)
                 let patch = try await makeParser().parse(context)
                 if patch.notADay { throw DayParserError.notADay }
-                DayComposer.apply(patch, to: entry, context: context, resolver: SamplePlaceResolver())
+                DayComposer.apply(patch, to: entry, context: context, resolver: NamePlaceResolver())
                 PhotoMatcher.attach(dayPhotos, to: entry.blocks)
                 clearPending(entry)
                 entry.touch()
                 if resumed.contains(entry.date) { toast = "연결돼서 하루를 정리했어요" }
-                if usesPhotos { await PhotoLibrary.fillThumbnails(in: entry.blocks) }
+                if usesPhotos {
+                    // 장소 좌표: 블록 사진 위치 → 지도 검색 후보. 정리 중 표시를 붙잡지 않게 따로 돈다
+                    Task { await PlaceLocator.shared.fill([entry], dayPhotos: dayPhotos) }
+                    await PhotoLibrary.fillThumbnails(in: entry.blocks)
+                }
             } catch {
                 switch OrganizeFailure.classify(error, isOnline: network.isOnline) {
                 case .offline:

@@ -413,18 +413,21 @@ private struct CollectMap: View {
     /// 펼친 화면: 핀을 누르면 아래 카드 대신 오른쪽 페이지에 띄운다
     var onSelectPin: ((Date) -> Void)?
     @State private var selected: DayEntry?
+    /// 핀이 뒤늦게 채워지면(좌표 찾기) 다시 전체가 보이게 맞춘다
+    @State private var position: MapCameraPosition = .automatic
 
-    /// 좌표가 확인된 첫 장소를 그날의 대표 위치로 쓴다 (모호한 장소는 찍지 않는다)
-    private var pins: [(entry: DayEntry, coordinate: CLLocationCoordinate2D)] {
+    /// 좌표가 확인된 첫 장소를 그날의 대표 위치로 쓴다. 확인된 곳이 없으면 검색 후보로 흐리게 찍는다
+    private var pins: [(entry: DayEntry, coordinate: CLLocationCoordinate2D, confirmed: Bool)] {
         entries.compactMap { entry in
-            guard let place = entry.places.first(where: { $0.hasCoordinate && $0.confirmed }) else { return nil }
-            return (entry, CLLocationCoordinate2D(latitude: place.latitude!, longitude: place.longitude!))
+            let located = entry.places.filter { $0.hasCoordinate && !$0.isOffMap }
+            guard let place = located.first(where: \.confirmed) ?? located.first else { return nil }
+            return (entry, CLLocationCoordinate2D(latitude: place.latitude!, longitude: place.longitude!), place.confirmed)
         }
     }
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Map(initialPosition: .automatic) {
+            Map(position: $position) {
                 ForEach(pins, id: \.entry.id) { pin in
                     Annotation(pin.entry.date.koString("M.d"), coordinate: pin.coordinate) {
                         Button {
@@ -435,15 +438,29 @@ private struct CollectMap: View {
                             Text(pin.entry.mood?.emoji ?? "·")
                                 .font(.system(size: isSelected ? 22 : 16))
                                 .frame(width: isSelected ? 48 : 34, height: isSelected ? 48 : 34)
-                                .background(DayColor.color(for: pin.entry), in: .circle)
-                                .overlay(Circle().stroke(isSelected ? Theme.ink : .white, lineWidth: isSelected ? 3 : 2))
+                                .background(DayColor.color(for: pin.entry).opacity(pin.confirmed ? 1 : 0.55), in: .circle)
+                                .overlay {
+                                    // 확인 안 된 위치: 점선 테두리
+                                    if pin.confirmed || isSelected {
+                                        Circle().stroke(isSelected ? Theme.ink : .white, lineWidth: isSelected ? 3 : 2)
+                                    } else {
+                                        Circle().stroke(Theme.ink2, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.5]))
+                                    }
+                                }
                                 .overlay(alignment: .topTrailing) {
                                     if let special = pin.entry.special {
                                         SpecialEmojiMark(kind: special.kind, size: 18)
                                             .offset(x: 4, y: -4)
+                                    } else if !pin.confirmed {
+                                        Text("?")
+                                            .font(.system(size: 10, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 15, height: 15)
+                                            .background(Theme.record, in: .circle)
+                                            .offset(x: 3, y: -3)
                                     }
                                 }
-                                .shadow(color: .black.opacity(0.18), radius: 3, y: 2)
+                                .shadow(color: .black.opacity(pin.confirmed ? 0.18 : 0.08), radius: 3, y: 2)
                         }
                         .buttonStyle(.plain)
                     }
@@ -454,38 +471,57 @@ private struct CollectMap: View {
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
 
             if pins.isEmpty {
-                EmptyStateCard(icon: "map", title: "지도에 표시할 날이 없어요", message: "장소 위치가 확인된 날만 지도에 보여요.")
+                EmptyStateCard(icon: "map", title: "지도에 표시할 날이 없어요", message: "장소 위치를 찾은 날만 지도에 보여요.")
                     .padding(12)
             } else if let selected, onSelectPin == nil {
-                Button { onOpen(selected.date) } label: {
-                    HStack(spacing: 12) {
-                        RoundedRectangle(cornerRadius: 10)
-                            .fill(DayColor.color(for: selected))
-                            .frame(width: 52, height: 52)
-                            .overlay(Text(selected.mood?.emoji ?? "").font(.system(size: 24)))
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(selected.date.koString("M월 d일 EEEE") + (selected.places.first.map { " · \($0.name)" } ?? ""))
-                                .font(LVFont.mono(11))
+                VStack(spacing: 8) {
+                    UnconfirmedPlacesButton(blocks: selected.placesToConfirm)
+                        .background(Theme.card, in: .rect(cornerRadius: 10))
+                    Button { onOpen(selected.date) } label: {
+                        HStack(spacing: 12) {
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(DayColor.color(for: selected))
+                                .frame(width: 52, height: 52)
+                                .overlay(Text(selected.mood?.emoji ?? "").font(.system(size: 24)))
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(selected.date.koString("M월 d일 EEEE") + (selected.places.first.map { " · \($0.name)" } ?? ""))
+                                    .font(LVFont.mono(11))
+                                    .foregroundStyle(Theme.muted)
+                                Text(selected.summary ?? "")
+                                    .font(LVFont.sans(14, .semibold))
+                                    .foregroundStyle(Theme.ink)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(Theme.muted)
-                            Text(selected.summary ?? "")
-                                .font(LVFont.sans(14, .semibold))
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
                         }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.muted)
+                        .card(padding: 12)
                     }
-                    .card(padding: 12)
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
                 .padding(12)
             }
         }
         .padding(.horizontal, 12)
         .padding(.bottom, 12)
+        // 좌표 없는 장소를 뒤에서 채운다 (한 번에 몇 곳씩)
+        .task(id: entries.count) { PlaceLocator.shared.enqueue(entries) }
+        .onChange(of: pins.count, initial: true) { fitPins() }
+    }
+}
+
+extension CollectMap {
+    /// 핀이 다 들어오게 맞춘다
+    fileprivate func fitPins() {
+        guard !pins.isEmpty else { return }
+        let rect = pins
+            .map { MKMapRect(origin: MKMapPoint($0.coordinate), size: MKMapSize(width: 0, height: 0)) }
+            .reduce(MKMapRect.null) { $0.union($1) }
+        let margin = max(max(rect.width, rect.height) * 0.25, 3_000)
+        position = .rect(rect.insetBy(dx: -margin, dy: -margin))
     }
 }
 

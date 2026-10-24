@@ -27,8 +27,13 @@ struct TripDetailScreen: View {
 
     private var stops: [RouteStop] {
         trip.days.enumerated().flatMap { index, day in
-            RouteStop.stops(for: entriesByDate[day]?.places ?? [], group: index, color: Theme.dayColor(index))
+            entriesByDate[day].map { RouteStop.stops(for: $0, group: index, color: Theme.dayColor(index)) } ?? []
         }
+    }
+
+    /// 위치 확인이 필요한 장소 (날짜순)
+    private var unconfirmed: [Block] {
+        trip.days.compactMap { entriesByDate[$0] }.flatMap(\.placesToConfirm)
     }
 
     var body: some View {
@@ -42,6 +47,8 @@ struct TripDetailScreen: View {
         }
         .sheet(isPresented: $showEdit) { TripEditSheet(trip: trip, defaultStart: trip.startDate) }
         .sheet(isPresented: $showMap) { RouteMapSheet(title: trip.title, stops: stops) }
+        // 좌표 없는 장소를 사진 위치 · 지도 검색으로 뒤에서 채운다 (예전 기록 포함)
+        .task(id: entries.count) { PlaceLocator.shared.enqueue(entries) }
     }
 
     // MARK: - Layout
@@ -59,6 +66,7 @@ struct TripDetailScreen: View {
                     } else {
                         Spacer()
                     }
+                    UnconfirmedPlacesButton(blocks: unconfirmed)
                     if !entries.isEmpty { stats }
                 }
                 .padding(16)
@@ -73,7 +81,11 @@ struct TripDetailScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
-                    if !stops.isEmpty { mapCard }
+                    if !stops.isEmpty {
+                        mapCard
+                    } else {
+                        UnconfirmedPlacesButton(blocks: unconfirmed)
+                    }
                     if !entries.isEmpty { stats }
                     dayCards
                     photos
@@ -153,6 +165,7 @@ struct TripDetailScreen: View {
                         .font(LVFont.sans(13, .semibold))
                         .foregroundStyle(Theme.accent)
                 }
+                UnconfirmedPlacesButton(blocks: unconfirmed)
             }
             .padding(14)
         }

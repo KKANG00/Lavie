@@ -81,6 +81,18 @@ enum SampleData {
         if !append { day.wipe(in: context) }
         DayOrganizer.shared.organize(day, text: append ? seedAppendText : seedRecordText, kind: .text, audioDuration: nil)
     }
+
+    /// 시뮬레이터 확인용 (-LVStripPlaces YES): 모든 장소의 좌표를 지워 "확인 필요" 상태로 만든다.
+    /// 사진 위치는 남겨 둬서 사진 → 확정, 나머지 → 지도 검색 후보가 되는 걸 볼 수 있다
+    static func stripPlaceCoordinates(in context: ModelContext) {
+        let blocks = (try? context.fetch(FetchDescriptor<Block>())) ?? []
+        for block in blocks {
+            guard let name = block.place?.name else { continue }
+            block.place = Place(name: name, confirmed: false)
+            block.needsReview = true
+        }
+        try? context.save()
+    }
     #endif
 
     // MARK: - Seed

@@ -15,20 +15,39 @@ struct RouteStop: Identifiable {
     /// 여행 지도에서 Day 구분용. 하루 지도에서는 0.
     var group: Int = 0
     var color: Color = Theme.accent
+    /// false면 지도 검색 후보일 뿐 → 흐린 점선 핀 + "?"
+    var confirmed = true
+    /// 핀을 누르면 확인 시트를 열 블록
+    var block: Block?
 }
 
 extension RouteStop {
-    /// 좌표가 있는 장소만 경로에 올린다
+    /// 좌표가 있는 장소만 경로에 올린다 (지도에서 뺀 장소는 좌표가 없다)
     static func stops(for places: [Place], group: Int = 0, color: Color = Theme.accent) -> [RouteStop] {
         places.compactMap { place in
-            guard let lat = place.latitude, let lon = place.longitude else { return nil }
+            guard let lat = place.latitude, let lon = place.longitude, !place.isOffMap else { return nil }
             return RouteStop(
                 name: place.name,
                 coordinate: .init(latitude: lat, longitude: lon),
                 group: group,
-                color: color
+                color: color,
+                confirmed: place.confirmed
             )
         }
+    }
+
+    /// 하루의 장소를 시간순으로 (같은 장소가 연달아 나오면 하나로). 핀에서 블록을 찾아갈 수 있다
+    static func stops(for entry: DayEntry, group: Int = 0, color: Color = Theme.accent) -> [RouteStop] {
+        var result: [RouteStop] = []
+        var lastName: String?
+        for block in entry.orderedBlocks {
+            guard let place = block.place, place.name != lastName else { continue }
+            lastName = place.name
+            guard var stop = stops(for: [place], group: group, color: color).first else { continue }
+            stop.block = block
+            result.append(stop)
+        }
+        return result
     }
 }
 
@@ -38,6 +57,8 @@ struct RouteMap: View {
     var showsLabels = true
     /// 이 group(여행 Day)만 진하게 보이고 지도가 그쪽으로 이동한다. nil이면 전체
     var highlightedGroup: Int?
+    /// 핀을 누르면 (interactive일 때만)
+    var onSelect: ((RouteStop) -> Void)?
     @State private var position: MapCameraPosition = .automatic
 
     private var groups: [[RouteStop]] {
@@ -56,15 +77,13 @@ struct RouteMap: View {
             }
             ForEach(Array(stops.enumerated()), id: \.element.id) { index, stop in
                 Annotation(showsLabels ? stop.name : "", coordinate: stop.coordinate) {
-                    ZStack {
-                        Circle().fill(stop.color)
-                        Circle().stroke(.white, lineWidth: 2)
-                        Text("\(index + 1)")
-                            .font(LVFont.mono(9, .medium))
-                            .foregroundStyle(.white)
+                    if let onSelect, interactive, stop.block != nil {
+                        Button { onSelect(stop) } label: { pin(stop, index: index) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(stop.confirmed ? stop.name : "\(stop.name), 위치 확인 필요")
+                    } else {
+                        pin(stop, index: index)
                     }
-                    .frame(width: 18, height: 18)
-                    .opacity(isDimmed(stop) ? 0.3 : 1)
                 }
             }
         }
@@ -73,6 +92,37 @@ struct RouteMap: View {
             let focused = stops.filter { group == nil || $0.group == group }
             withAnimation(.smooth) { position = Self.camera(for: focused) }
         }
+    }
+
+    /// 확인된 장소는 꽉 찬 원, 후보뿐인 장소는 흐린 점선 원 + "?"
+    private func pin(_ stop: RouteStop, index: Int) -> some View {
+        let size: CGFloat = interactive ? 24 : 18
+        return ZStack {
+            if stop.confirmed {
+                Circle().fill(stop.color)
+                Circle().stroke(.white, lineWidth: 2)
+            } else {
+                Circle().fill(.white.opacity(0.9))
+                Circle().stroke(stop.color, style: StrokeStyle(lineWidth: 1.5, dash: [2.5, 2]))
+            }
+            Text("\(index + 1)")
+                .font(LVFont.mono(interactive ? 11 : 9, .medium))
+                .foregroundStyle(stop.confirmed ? .white : stop.color)
+        }
+        .frame(width: size, height: size)
+        .overlay(alignment: .topTrailing) {
+            if !stop.confirmed {
+                Text("?")
+                    .font(.system(size: interactive ? 10 : 8, weight: .bold))
+                    .foregroundStyle(.white)
+                    .frame(width: interactive ? 14 : 11, height: interactive ? 14 : 11)
+                    .background(Theme.record, in: .circle)
+                    .offset(x: interactive ? 6 : 5, y: interactive ? -6 : -5)
+            }
+        }
+        .opacity(isDimmed(stop) ? 0.3 : (stop.confirmed ? 1 : 0.85))
+        .frame(minWidth: interactive ? 44 : nil, minHeight: interactive ? 44 : nil)
+        .contentShape(.rect)
     }
 
     private func isDimmed(_ stop: RouteStop) -> Bool {
@@ -90,16 +140,20 @@ struct RouteMap: View {
     }
 }
 
-/// 크게 보기 시트
+/// 크게 보기 시트. 핀을 누르면 장소 확인 시트
 struct RouteMapSheet: View {
     let title: String
     let stops: [RouteStop]
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmTarget: PlaceConfirmTarget?
 
     var body: some View {
         NavigationStack {
-            RouteMap(stops: stops, interactive: true)
+            RouteMap(stops: stops, interactive: true, onSelect: { stop in
+                if let block = stop.block { confirmTarget = PlaceConfirmTarget(blocks: [block]) }
+            })
                 .ignoresSafeArea(edges: .bottom)
+                .sheet(item: $confirmTarget) { PlaceConfirmSheet(blocks: $0.blocks) }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

@@ -93,6 +93,8 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVOfflineFor N` | N초 동안 오프라인으로 보다가 다시 연결 (자동 정리 · 알림 확인용) |
 | `-LVMockParser YES` | API를 부르지 않고 가짜 정리 결과를 쓴다 |
 | `-LVRecordText "…"` | 기록하기 화면 입력창을 채워 연다 |
+| `-LVStripPlaces YES` | 모든 장소 좌표를 지운다 (사진 위치 · 지도 검색으로 다시 채우고, 확인 안 된 장소 · 확인 시트를 본다) |
+| `-LVShareCard A` / `C` / `all` | 보고 있는 날의 공유 편집을 열고, 카드 PNG(기본 · `-names` 이름 보이기 · `-nosong` 음악 빼기)를 `/tmp/claude-501/share-out/`에 쓴다. `-LVShareSize story` / `feed`로 크기 하나만 |
 
 시뮬레이터 앱은 처음 실행할 때 예시 데이터를 넣는다.
 

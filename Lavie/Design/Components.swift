@@ -58,10 +58,12 @@ struct EntityChip: View {
     let kind: Kind
     let text: String
     var needsReview = false
+    /// 아이콘 바꾸기 (지도에서 뺀 장소: mappin.slash)
+    var icon: String?
 
     var body: some View {
         HStack(spacing: 4) {
-            if let icon = kind.icon {
+            if let icon = icon ?? kind.icon {
                 Image(systemName: icon).font(.system(size: 10, weight: .semibold))
             }
             Text(text)

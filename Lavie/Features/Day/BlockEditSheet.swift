@@ -25,6 +25,7 @@ struct BlockEditSheet: View {
     @State private var newPerson = ""
     @State private var photos: [PhotoRef] = []
     @State private var confirmDelete = false
+    @State private var placeTarget: PlaceConfirmTarget?
 
     init(target: BlockEditTarget, date: Date) {
         self.target = target
@@ -65,15 +66,25 @@ struct BlockEditSheet: View {
 
                 Section {
                     TextField("장소 이름", text: $placeName)
-                    if let place = existing?.place, !place.confirmed, place.name == placeName {
-                        Label("지도에서 위치 확인이 필요해요", systemImage: "exclamationmark.circle")
-                            .font(LVFont.sans(13))
-                            .foregroundStyle(Theme.record)
+                    if let block = existing, let place = block.place, place.name == placeName {
+                        Button { placeTarget = PlaceConfirmTarget(blocks: [block]) } label: {
+                            if place.needsConfirmation {
+                                Label("지도에서 위치 확인이 필요해요", systemImage: "exclamationmark.circle")
+                                    .foregroundStyle(Theme.record)
+                            } else if place.isOffMap {
+                                Label("지도에서 뺀 장소예요", systemImage: "mappin.slash")
+                                    .foregroundStyle(Theme.ink2)
+                            } else {
+                                Label("지도에서 위치 바꾸기", systemImage: "mappin.and.ellipse")
+                                    .foregroundStyle(Theme.accent)
+                            }
+                        }
+                        .font(LVFont.sans(14))
                     }
                 } header: {
                     Text("장소")
                 } footer: {
-                    Text("5단계에서 지도 검색으로 위치를 고를 수 있게 돼요.")
+                    Text("이름을 바꾸면 저장할 때 지도에서 위치를 다시 찾아요.")
                 }
 
                 Section("함께한 사람") {
@@ -126,6 +137,7 @@ struct BlockEditSheet: View {
                         .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
+            .sheet(item: $placeTarget) { PlaceConfirmSheet(blocks: $0.blocks) }
             .confirmationDialog("이 블록을 삭제할까요?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("삭제", role: .destructive, action: deleteBlock)
             }
@@ -172,10 +184,10 @@ struct BlockEditSheet: View {
         if trimmedPlace.isEmpty {
             block.place = nil
         } else if block.place?.name != trimmedPlace {
-            // 이름이 바뀌면 좌표를 다시 찾아야 한다 (5단계)
+            // 이름이 바뀌면 좌표를 다시 찾는다 (저장 뒤 PlaceLocator)
             block.place = Place(name: trimmedPlace, confirmed: false)
         }
-        block.needsReview = block.place?.confirmed == false
+        block.needsReview = block.place?.needsConfirmation ?? false
 
         if existing == nil {
             let entry = entries.first ?? {
@@ -189,6 +201,7 @@ struct BlockEditSheet: View {
         } else {
             block.day?.touch()
         }
+        if let day = block.day { PlaceLocator.shared.enqueue([day]) }
         dismiss()
     }
 

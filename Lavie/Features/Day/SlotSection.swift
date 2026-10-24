@@ -16,6 +16,8 @@ struct SlotSection: View {
     var onAdd: () -> Void
     var onMove: (Block, Slot) -> Void
     var onDelete: (Block) -> Void
+    /// 장소 칩을 누르면 여는 확인 시트
+    @State private var placeTarget: PlaceConfirmTarget?
 
     var body: some View {
         if blocks.isEmpty {
@@ -25,11 +27,12 @@ struct SlotSection: View {
                 header
                 if !isCollapsed {
                     ForEach(blocks) { block in
-                        Button { onEdit(block) } label: {
-                            BlockCard(block: block)
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu { contextMenu(for: block) }
+                        // 카드 안의 장소 칩이 따로 눌리도록 버튼 대신 탭 제스처
+                        BlockCard(block: block, onPlaceTap: { placeTarget = PlaceConfirmTarget(blocks: [$0]) })
+                            .onTapGesture { onEdit(block) }
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { onEdit(block) }
+                            .contextMenu { contextMenu(for: block) }
                     }
                     Button(action: onAdd) {
                         Label(slot.addLabel, systemImage: "plus")
@@ -45,6 +48,7 @@ struct SlotSection: View {
             }
             .padding(12)
             .background(slot.tint, in: .rect(cornerRadius: 18))
+            .sheet(item: $placeTarget) { PlaceConfirmSheet(blocks: $0.blocks) }
         }
     }
 
@@ -115,6 +119,8 @@ struct SlotSection: View {
 
 struct BlockCard: View {
     let block: Block
+    /// 장소 칩을 누르면 (없으면 칩은 그냥 표시)
+    var onPlaceTap: ((Block) -> Void)?
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -162,7 +168,14 @@ struct BlockCard: View {
         if hasChips {
             FlowLayout(spacing: 6) {
                 if let place = block.place {
-                    EntityChip(kind: .place, text: place.name, needsReview: !place.confirmed)
+                    let chip = EntityChip(kind: .place, text: place.name, needsReview: place.needsConfirmation, icon: place.isOffMap ? "mappin.slash" : nil)
+                    if let onPlaceTap {
+                        Button { onPlaceTap(block) } label: { chip }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(place.needsConfirmation ? "\(place.name), 위치 확인 필요" : "\(place.name), 위치 보기")
+                    } else {
+                        chip
+                    }
                 }
                 ForEach(block.people, id: \.self) { person in
                     EntityChip(kind: .person, text: person.name)

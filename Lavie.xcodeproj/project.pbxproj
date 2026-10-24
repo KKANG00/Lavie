@@ -387,11 +387,12 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "라비";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "기록할 때 그날 일정을 떠올릴 수 있게 보여줘요. 탭한 일정만 기록에 들어가요.";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "노래를 찾아 그날의 음악으로 남기려고 Apple Music 카탈로그를 검색해요.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "기록할 때 그날 일정을 떠올릴 수 있게 보여줘요. 탭한 일정만 기록에 들어가요.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "앱 잠금을 켜면 Face ID로 기록을 열어요.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "기록한 날의 날씨를 찾을 때 대략적인 위치를 써요.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "하루 이야기를 말로 기록할 때 마이크를 사용해요. 녹음은 저장하지 않아요.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "만든 공유 카드를 사진첩에 저장해요. 사진첩의 다른 사진은 보지 않아요.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "그날 찍은 사진을 하루 기록에 붙여요. 사진 원본은 밖으로 보내지 않고, 촬영 시각 · 대략적인 위치만 정리에 써요.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "말한 내용을 기기 안에서 글자로 받아써요.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
@@ -445,11 +446,12 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "라비";
-				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "기록할 때 그날 일정을 떠올릴 수 있게 보여줘요. 탭한 일정만 기록에 들어가요.";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "노래를 찾아 그날의 음악으로 남기려고 Apple Music 카탈로그를 검색해요.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "기록할 때 그날 일정을 떠올릴 수 있게 보여줘요. 탭한 일정만 기록에 들어가요.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "앱 잠금을 켜면 Face ID로 기록을 열어요.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "기록한 날의 날씨를 찾을 때 대략적인 위치를 써요.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "하루 이야기를 말로 기록할 때 마이크를 사용해요. 녹음은 저장하지 않아요.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "만든 공유 카드를 사진첩에 저장해요. 사진첩의 다른 사진은 보지 않아요.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "그날 찍은 사진을 하루 기록에 붙여요. 사진 원본은 밖으로 보내지 않고, 촬영 시각 · 대략적인 위치만 정리에 써요.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "말한 내용을 기기 안에서 글자로 받아써요.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
