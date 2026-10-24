@@ -20,7 +20,8 @@ struct LavieApp: App {
         // 시뮬레이터 확인용: -LVHideTips YES → 팁을 모두 숨긴다 (화면 캡처용)
         if UserDefaults.standard.bool(forKey: "LVHideTips") { Tips.hideAllTipsForTesting() }
         #endif
-        try? Tips.configure()
+        // 팁은 하루에 하나씩 (첫 기록 팁은 예외)
+        try? Tips.configure([.displayFrequency(.daily)])
     }
 
     var body: some Scene {

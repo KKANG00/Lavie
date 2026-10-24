@@ -114,6 +114,11 @@ struct DayScreen: View {
     @State private var showTripSheet = false
     @State private var showSpecialSheet = false
     private let moreTip = MoreMenuTip()
+    /// "…" 버튼 팁: 여행 → 공유 카드 순서로
+    @State private var moreTips = TipGroup(.ordered) {
+        MoreMenuTip()
+        ShareCardTip()
+    }
     @State private var showWipeConfirm = false
     @State private var showLayoutSheet = false
     @State private var showShareEditor = false
@@ -258,7 +263,8 @@ struct DayScreen: View {
                 onEdit: { editTarget = .existing($0) },
                 onAdd: { editTarget = .new(slot) },
                 onMove: { move($0, to: $1) },
-                onDelete: { delete($0) }
+                onDelete: { delete($0) },
+                placeTipBlockID: placeTipBlockID
             )
         }
     }
@@ -391,7 +397,10 @@ struct DayScreen: View {
                             }
                         }
                         Button("화면 꾸미기", systemImage: "slider.horizontal.3") { showLayoutSheet = true }
-                        Button("공유 카드 만들기", systemImage: "square.and.arrow.up") { showShareEditor = true }
+                        Button("공유 카드 만들기", systemImage: "square.and.arrow.up") {
+                            ShareCardTip().invalidate(reason: .actionPerformed)
+                            showShareEditor = true
+                        }
                         Button("기록 지우기", systemImage: "trash", role: .destructive) {
                             showWipeConfirm = true
                         }
@@ -412,8 +421,12 @@ struct DayScreen: View {
                 }
                 .accessibilityLabel("더 보기")
                 // 넘김용 옆 날 쪽에서는 팁을 띄우지 않는다
-                .popoverTip(!hasContent || (isPaged && date != router.selectedDate) ? nil : moreTip, arrowEdge: .bottom)
-                .onAppear { if hasContent { MoreMenuTip.hasRecord = true } }
+                .popoverTip(!hasContent || (isPaged && date != router.selectedDate) ? nil : moreTips.currentTip, arrowEdge: .bottom)
+                .onAppear {
+                    guard hasContent else { return }
+                    MoreMenuTip.hasRecord = true
+                    updateShareTipEligibility()
+                }
                 .task {
                     // 여행 팁이 닫히면 특별한 날 팁 차례
                     for await status in moreTip.statusUpdates {
@@ -451,6 +464,20 @@ struct DayScreen: View {
     private func wipeDay() {
         guard let entry else { return }
         withAnimation(.snappy) { entry.wipe(in: modelContext) }
+    }
+
+    /// 장소 확인 팁을 띄울 블록: 보고 있는 날의 첫 "?" 장소 하나만
+    private var placeTipBlockID: UUID? {
+        guard !isPaged || date == router.selectedDate else { return nil }
+        return entry?.orderedBlocks.first { $0.place?.needsConfirmation == true }?.id
+    }
+
+    /// 공유 카드 팁: 기록한 날 3일 이상이거나 특별한 날을 표시했을 때
+    private func updateShareTipEligibility() {
+        // special은 Codable 값이라 #Predicate로 거를 수 없다(SQL로 못 바꿔 크래시) → 불러와서 거른다
+        let entries = (try? modelContext.fetch(FetchDescriptor<DayEntry>())) ?? []
+        let days = entries.filter { !$0.blocks.isEmpty }.count
+        ShareCardTip.isEligible = days >= 3 || entries.contains { $0.special != nil }
     }
 
     private var isCurrentEmptyDay: Bool {

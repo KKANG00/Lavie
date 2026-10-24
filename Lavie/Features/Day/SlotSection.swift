@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import TipKit
 
 struct SlotSection: View {
     let slot: Slot
@@ -16,6 +17,8 @@ struct SlotSection: View {
     var onAdd: () -> Void
     var onMove: (Block, Slot) -> Void
     var onDelete: (Block) -> Void
+    /// 장소 확인 팁을 붙일 블록 (보고 있는 날의 첫 "?" 장소)
+    var placeTipBlockID: UUID?
     /// 장소 칩을 누르면 여는 확인 시트
     @State private var placeTarget: PlaceConfirmTarget?
 
@@ -28,7 +31,7 @@ struct SlotSection: View {
                 if !isCollapsed {
                     ForEach(blocks) { block in
                         // 카드 안의 장소 칩이 따로 눌리도록 버튼 대신 탭 제스처
-                        BlockCard(block: block, onPlaceTap: { placeTarget = PlaceConfirmTarget(blocks: [$0]) })
+                        BlockCard(block: block, showsPlaceTip: block.id == placeTipBlockID, onPlaceTap: { placeTarget = PlaceConfirmTarget(blocks: [$0]) })
                             .onTapGesture { onEdit(block) }
                             .accessibilityAddTraits(.isButton)
                             .accessibilityAction { onEdit(block) }
@@ -119,6 +122,7 @@ struct SlotSection: View {
 
 struct BlockCard: View {
     let block: Block
+    var showsPlaceTip = false
     /// 장소 칩을 누르면 (없으면 칩은 그냥 표시)
     var onPlaceTap: ((Block) -> Void)?
 
@@ -170,8 +174,12 @@ struct BlockCard: View {
                 if let place = block.place {
                     let chip = EntityChip(kind: .place, text: place.name, needsReview: place.needsConfirmation, icon: place.isOffMap ? "mappin.slash" : nil)
                     if let onPlaceTap {
-                        Button { onPlaceTap(block) } label: { chip }
+                        Button {
+                            PlaceConfirmTip().invalidate(reason: .actionPerformed)
+                            onPlaceTap(block)
+                        } label: { chip }
                             .buttonStyle(.plain)
+                            .popoverTip(showsPlaceTip ? PlaceConfirmTip() : nil, arrowEdge: .top)
                             .accessibilityLabel(place.needsConfirmation ? "\(place.name), 위치 확인 필요" : "\(place.name), 위치 보기")
                     } else {
                         chip
