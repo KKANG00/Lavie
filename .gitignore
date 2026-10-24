@@ -39,3 +39,10 @@ Lavie/Config/Secrets.plist
 
 # 평가 샘플 (개인 일기 포함, 로컬 전용)
 LavieTests/Eval/samples.json
+
+# 장소 검색 중계 설정 (예시: Config/Relay.example.plist)
+Lavie/Config/Relay.plist
+
+# wrangler 로컬 캐시
+.wrangler/
+relay/.wrangler/
