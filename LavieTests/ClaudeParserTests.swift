@@ -81,6 +81,18 @@ struct ClaudeParserTests {
         #expect(entry.blocks.count == 3, "새 블록 없이 기존 사진전 블록에 반영")
         #expect(entry.blocks.contains { $0.text.contains("사진전") && $0.text.contains("좋") })
     }
+
+    /// 보내기 전 검사는 지나지만 하루 이야기가 아닌 글: 블록을 만들지 않아야 한다
+    @Test func meaninglessSentenceIsNotADay() async throws {
+        let input = "바나나 우주선 파란 냉장고 금요일 춤"
+        #expect(InputCheck.hasContent(input))
+        var parser = ClaudeDayParser(auth: .apiKey(Secrets.anthropicAPIKey!))
+        parser.onRawResponse = { probeLog("── notADay RAW", $0.prefix(400)) }
+        let context = DayContext.make(date: .now.startOfDay, entry: nil, newInput: input, photos: [])
+        let patch = try await parser.parse(context)
+        probeLog("notADay:", patch.notADay, "changes:", patch.changes.count)
+        #expect(patch.notADay || patch.changes.isEmpty)
+    }
 }
 
 /// 시뮬레이터 프로세스는 Mac 파일시스템에 쓸 수 있다. 결과 확인용 로그.

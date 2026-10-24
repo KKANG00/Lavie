@@ -4,9 +4,8 @@
 //
 //  하루 보기 상단(날짜 아래): 정리 상태 카드.
 //  - 정리 중: 진행 표시 + 원문 미리보기
-//  - 실패: 디자인 FailA 카드 (다시 시도 · 글 고치고 다시 정리 · 직접 칸에 넣기)
+//  - 실패: 디자인 FailA 카드. 우리 쪽 문제(다시 시도 · 다시 작성하기) / 입력 문제(다시 작성하기)
 //  - 오프라인: 디자인 OfflineA 카드 ("연결되면 정리할게요" → 다시 연결되면 "정리하고 있어요")
-//  - 직접 넣기로 한 원문: 다 넣을 때까지 남겨 두는 카드
 //  하루 정리에 동의하지 않았으면 오류 대신 쓴 글을 그대로 보여 주고, 첫 기록 뒤 한 번만 "정리해 볼까요?"를 묻는다.
 //
 
@@ -15,8 +14,8 @@ import SwiftUI
 
 struct OrganizingBanner: View {
     @Bindable var entry: DayEntry
-    /// 글 고치고 다시 정리 (기록 화면을 원문으로 채워 연다)
-    var onRevise: () -> Void = {}
+    /// 다시 작성하기 (우리 쪽 문제면 원문으로 채워, 입력 문제면 빈 기록 화면을 연다)
+    var onRewrite: (RecordScreen.Rewrite) -> Void = { _ in }
     @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
     private var organizer: DayOrganizer { .shared }
 
@@ -32,10 +31,8 @@ struct OrganizingBanner: View {
             } else if entry.awaitingConnection == true {
                 OfflineRecordCard(entry: entry, text: text, reconnecting: false)
             } else {
-                OrganizeFailureCard(entry: entry, text: text, onRevise: onRevise)
+                OrganizeFailureCard(entry: entry, text: text, onRewrite: onRewrite)
             }
-        } else if let note = entry.manualNote {
-            ManualNoteCard(entry: entry, note: note)
         }
     }
 
@@ -79,40 +76,32 @@ private extension View {
     }
 }
 
-/// 정리 실패 (디자인 FailA). 첫 기록이면 큰 카드, 더 기록하기였으면 앞의 정리는 그대로 두고 한 줄 버튼
+/// 정리 실패 (디자인 FailA). 우리 쪽 문제면 다시 시도 · 다시 작성하기, 입력 문제면 다시 작성하기만
 private struct OrganizeFailureCard: View {
     @Bindable var entry: DayEntry
     let text: String
-    var onRevise: () -> Void
+    var onRewrite: (RecordScreen.Rewrite) -> Void
     @State private var expanded = false
     private var organizer: DayOrganizer { .shared }
 
     /// 이미 정리된 블록이 있으면 더 기록하기에서 실패한 것
     private var isAppend: Bool { !entry.blocks.isEmpty }
-    private var cause: OrganizeFailure? { entry.failure }
-
-    private var title: String {
-        cause?.title ?? (isAppend ? "더 쓴 글을 아직 못 넣었어요" : "이번엔 정리를 못 했어요")
-    }
-
-    private var message: String {
-        cause?.message ?? (isAppend ? "앞서 정리한 하루는 그대로예요. 더 쓴 글도 저장돼 있어요." : "쓴 글은 그대로 저장돼 있어요. 한 번 더 해 볼까요?")
-    }
+    private var group: OrganizeFailure.Group { (entry.failure ?? .unknown).group }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isAppend ? 10 : 12) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "arrow.clockwise")
+                Image(systemName: group == .badInput ? "text.magnifyingglass" : "arrow.clockwise")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.ink2)
                     .frame(width: 30, height: 30)
                     .background(Theme.chip, in: .circle)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
+                    Text(group.title)
                         .font(LVFont.sans(16, .bold))
                         .foregroundStyle(Theme.ink)
-                    Text(message)
+                    Text(group.message)
                         .font(LVFont.sans(13))
                         .foregroundStyle(Theme.ink2)
                         .lineSpacing(3)
@@ -123,29 +112,17 @@ private struct OrganizeFailureCard: View {
 
             rawPreview
 
-            if isAppend {
-                HStack(spacing: 8) {
-                    retryButton
-                    if cause?.editingHelps ?? true { secondaryButton("고치기", action: onRevise) }
-                    linkButton("직접 넣기", chevron: false) { organizer.keepForManual(entry) }
-                        .padding(.leading, 4)
-                }
-            } else {
-                HStack(spacing: 8) {
-                    retryButton
-                    if cause?.editingHelps ?? true {
-                        secondaryButton("글 고치고 다시 정리", action: onRevise)
-                    } else {
-                        linkButton("직접 칸에 넣기", chevron: false) { organizer.keepForManual(entry) }
-                            .padding(.leading, 4)
-                    }
-                }
-                if cause?.editingHelps ?? true {
-                    linkButton("직접 칸에 넣을게요", chevron: true) { organizer.keepForManual(entry) }
+            HStack(spacing: 8) {
+                switch group {
+                case .ourSide:
+                    primaryButton("다시 시도", systemImage: "arrow.clockwise") { organizer.retry(entry) }
+                    secondaryButton("다시 작성하기") { onRewrite(.keepText) }
+                case .badInput:
+                    primaryButton("다시 작성하기", systemImage: "square.and.pencil") { onRewrite(.blank) }
                 }
             }
         }
-        .statusCard(padding: isAppend ? EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16) : EdgeInsets(top: 16, leading: 16, bottom: 16, trailing: 16))
+        .statusCard()
         .accessibilityElement(children: .contain)
         .accessibilityLabel("정리 상태")
     }
@@ -176,11 +153,9 @@ private struct OrganizeFailureCard: View {
         .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.segment))
     }
 
-    private var retryButton: some View {
-        Button {
-            organizer.retry(entry)
-        } label: {
-            Label("다시 시도", systemImage: "arrow.clockwise")
+    private func primaryButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
                 .labelStyle(GapLabelStyle())
                 .font(LVFont.sans(15, .semibold))
                 .foregroundStyle(.white)
@@ -201,22 +176,6 @@ private struct OrganizeFailureCard: View {
                 .frame(minHeight: 44)
                 .background(Theme.card, in: .capsule)
                 .overlay(Capsule().stroke(Theme.line))
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func linkButton(_ title: String, chevron: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Text(title)
-                if chevron {
-                    Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
-                }
-            }
-            .font(LVFont.sans(14, .semibold))
-            .foregroundStyle(Theme.ink2)
-            .frame(minHeight: 32)
-            .contentShape(.rect)
         }
         .buttonStyle(.plain)
     }
@@ -241,13 +200,20 @@ private struct OfflineRecordCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(reconnecting ? "다시 연결됐어요 · 정리하고 있어요" : "연결되면 정리할게요")
-                .font(LVFont.sans(13, .semibold))
-                .foregroundStyle(reconnecting ? Slot.morning.ink : Theme.ink2)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(reconnecting ? Slot.morning.tint : Theme.chip, in: .capsule)
-                .accessibilityAddTraits(.updatesFrequently)
+            HStack(spacing: 6) {
+                if !reconnecting {
+                    Image(systemName: "icloud.slash")
+                        .font(.system(size: 12, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                Text(reconnecting ? "다시 연결됐어요 · 정리하고 있어요" : "연결되면 정리할게요")
+            }
+            .font(LVFont.sans(13, .semibold))
+            .foregroundStyle(reconnecting ? Slot.morning.ink : Theme.ink2)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(reconnecting ? Slot.morning.tint : Theme.chip, in: .capsule)
+            .accessibilityAddTraits(.updatesFrequently)
             Text(text)
                 .font(LVFont.sans(15))
                 .foregroundStyle(reconnecting ? Theme.ink2 : Theme.ink)
@@ -261,43 +227,6 @@ private struct OfflineRecordCard: View {
         .statusCard(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(entry.date.isToday ? "오늘 쓴 글" : "이날 쓴 글")
-    }
-}
-
-/// 직접 칸에 넣기로 한 원문: 보면서 칸의 + 로 넣고, 다 넣으면 닫는다
-private struct ManualNoteCard: View {
-    @Bindable var entry: DayEntry
-    let note: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            metaLabel("쓴 글 · 보면서 칸에 넣어 보세요", time: nil)
-            Text(note)
-                .font(LVFont.sans(15))
-                .foregroundStyle(Theme.ink)
-                .lineSpacing(5)
-                .textSelection(.enabled)
-            HStack(spacing: 16) {
-                Button("다 넣었어요") {
-                    withAnimation(.snappy) {
-                        entry.manualNote = nil
-                        entry.touch()
-                    }
-                }
-                .foregroundStyle(Theme.ink)
-                Button("다시 정리해 볼게요") {
-                    // 원문을 정리 대기로 돌려 다시 정리한다
-                    entry.pendingInput = note
-                    entry.manualNote = nil
-                    DayOrganizer.shared.retry(entry)
-                }
-                .foregroundStyle(Theme.ink2)
-            }
-            .font(LVFont.sans(14, .semibold))
-            .frame(minHeight: 32)
-        }
-        .statusCard(padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-        .accessibilityElement(children: .contain)
     }
 }
 

@@ -8,6 +8,7 @@
 //  하루 정리에 동의하지 않았으면 원문만 저장하고 아무것도 보내지 않는다(OrganizeConsent).
 //  오프라인이면 보내지 않고 원문만 두었다가, 연결되면(앱 실행 · 복귀 포함) 알아서 정리한다.
 //  진짜 실패(OrganizeFailure)는 비용이 반복되지 않게 자동으로 다시 하지 않는다.
+//  정리할 내용이 없는 글(InputCheck)은 보내지 않고 바로 입력 문제로 둔다.
 //
 
 import Foundation
@@ -52,8 +53,8 @@ final class DayOrganizer {
         start(entry, text: combined)
     }
 
-    /// 글 고치고 다시 정리: 정리 못 한 원문을 고친 글로 바꿔 정리한다
-    func revise(_ entry: DayEntry, text: String, kind: InputKind, audioDuration: TimeInterval?) {
+    /// 다시 작성하기: 정리 못 한 원문을 새로 쓴 글로 바꿔 정리한다
+    func rewrite(_ entry: DayEntry, text: String, kind: InputKind, audioDuration: TimeInterval?) {
         entry.inputs.append(RawInput(createdAt: .now, kind: kind, text: text, audioDuration: audioDuration))
         start(entry, text: text)
     }
@@ -80,14 +81,6 @@ final class DayOrganizer {
             resumed.insert(entry.date)
             retry(entry)
         }
-    }
-
-    /// 직접 칸에 넣기: 실패 카드를 닫고 원문은 하루 보기에 남겨 둔다
-    func keepForManual(_ entry: DayEntry) {
-        guard let text = entry.pendingInput, !isRunning(entry) else { return }
-        entry.manualNote = [entry.manualNote, text].compactMap { $0 }.joined(separator: "\n")
-        clearPending(entry)
-        entry.touch()
     }
 
     private func start(_ entry: DayEntry, text: String) {
@@ -119,6 +112,15 @@ final class DayOrganizer {
         entry.pendingInput = text
         entry.organizeError = nil
         entry.organizeFailure = nil
+        // 정리할 내용이 없는 글: 보내지 않는다 (연결과 상관없이 바로 알린다)
+        guard InputCheck.hasContent(text) else {
+            entry.organizeFailure = OrganizeFailure.unreadable.rawValue
+            entry.organizeError = "정리할 내용을 찾지 못했어요."
+            entry.awaitingConnection = nil
+            resumed.remove(entry.date)
+            entry.touch()
+            return
+        }
         // 오프라인: 보내지 않고 연결을 기다린다
         guard network.isOnline else {
             entry.awaitingConnection = true
@@ -147,6 +149,7 @@ final class DayOrganizer {
                 let dayPhotos = usesPhotos ? PhotoLibrary.dayPhotos(for: entry.date) : []
                 let context = DayContext.make(date: entry.date, entry: entry, newInput: text, photos: dayPhotos)
                 let patch = try await makeParser().parse(context)
+                if patch.notADay { throw DayParserError.notADay }
                 DayComposer.apply(patch, to: entry, context: context, resolver: SamplePlaceResolver())
                 PhotoMatcher.attach(dayPhotos, to: entry.blocks)
                 clearPending(entry)
@@ -159,7 +162,7 @@ final class DayOrganizer {
                     // 연결이 끊겨 못 한 건 실패로 보지 않는다
                     entry.awaitingConnection = true
                 case .failed(let cause):
-                    entry.organizeFailure = cause?.rawValue
+                    entry.organizeFailure = cause.rawValue
                     entry.organizeError = error.localizedDescription
                 }
                 entry.touch()

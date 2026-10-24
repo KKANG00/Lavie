@@ -39,6 +39,7 @@ struct DayContext {
     - songTitle · songArtist: 말에 노래 · 음악이 나올 때만.
     - special · specialTitle: 공연 · 전시 · 경기 · 생일/기념일 · 처음 해본 일처럼 특별한 날일 때만. 평범한 날은 none.
     - weather: 날씨 언급이 있을 때만.
+    - notADay: [새 입력]이 의미 없는 글자이거나 있었던 일 이야기가 아닐 때만 true, changes는 빈 배열. 짧은 감상 · 한 가지 일도 하루 이야기다.
 
     예) [기존] b1|dinner||을지로에서 맥주|@을지로|#맥주|+민지
     [새 입력] 저녁에 준호도 왔어. 밤엔 집에서 넷플릭스.

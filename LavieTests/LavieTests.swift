@@ -115,6 +115,13 @@ struct DayPatchGuardTests {
         #expect(!DayPatch(summary: "요약", changes: [BlockChange(action: .update, target: "b6", people: ["수진"])]).isBlank)
         #expect(!DayPatch(summary: "요약", changes: [BlockChange(action: .remove, target: "b3")]).isBlank)
     }
+
+    /// 하루 이야기가 아니라는 답은 비어 있어도 다시 시도하지 않는다
+    @Test func notADayPassesValidation() throws {
+        try ClaudeDayParser.validate(DayPatch(summary: "", changeCount: 0, changes: [], notADay: true))
+        try ClaudeDayParser.validate(DayPatch(summary: "", changeCount: 3, changes: [], notADay: true))
+        #expect(throws: DayParserError.self) { try ClaudeDayParser.validate(DayPatch(summary: "", changes: [])) }
+    }
 }
 
 @MainActor

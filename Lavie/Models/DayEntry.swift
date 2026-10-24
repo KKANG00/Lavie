@@ -28,11 +28,11 @@ final class DayEntry {
     var pendingInput: String?
     /// 마지막 정리 실패 메시지 (있으면 실패한 상태)
     var organizeError: String?
-    /// 실패 원인 코드 (OrganizeFailure.rawValue). nil이면 원인 모름 · 예전 기록
+    /// 실패 원인 코드 (OrganizeFailure.rawValue, 디버깅용으로 화면엔 안 쓴다). 모르는 값 · 예전 기록은 우리 쪽 문제
     var organizeFailure: String?
     /// 오프라인이라 정리를 미뤄 둔 원문이면 true. 연결되면 알아서 정리한다
     var awaitingConnection: Bool?
-    /// 정리 대신 직접 칸에 넣기로 한 원문. 다 넣을 때까지 하루 보기에 남겨 둔다
+    /// 더 이상 쓰지 않는다 (예전 "직접 칸에 넣기"). 저장소 이전 없이 두려고 남겨 둔 속성
     var manualNote: String?
     var inputs: [RawInput]
     @Relationship(deleteRule: .cascade, inverse: \Block.day)
@@ -61,7 +61,11 @@ final class DayEntry {
 
     /// 정리에 실패했는지 (원인은 failure)
     var organizeFailed: Bool { organizeError != nil || organizeFailure != nil }
-    var failure: OrganizeFailure? { organizeFailure.flatMap(OrganizeFailure.init) }
+    /// 실패 원인. 실패가 아니면 nil, 코드가 없거나 모르는 값이면 unknown
+    var failure: OrganizeFailure? {
+        guard organizeFailed else { return nil }
+        return OrganizeFailure(code: organizeFailure ?? "")
+    }
 
     func setColor(_ hex: String?, byUser: Bool) {
         colorHex = hex

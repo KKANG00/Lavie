@@ -41,6 +41,10 @@ nonisolated struct DayPatch: Sendable {
     /// 선택 필드면 모델이 아무 값이나 채워서(실측) 필수 + none으로 둔다
     @Guide(description: "말 속에 날씨 언급이 있을 때만 해당 값. 언급이 없으면 none")
     var weather: PatchWeather = .none
+
+    /// 의미 없는 글자 · 하루와 상관없는 글이면 보내기 전 검사(InputCheck)를 지나도 여기서 걸러진다
+    @Guide(description: "새 입력이 의미 없는 글자이거나 하루에 있었던 일 이야기가 아니면 true. 그때는 changes를 비운다")
+    var notADay: Bool = false
 }
 
 /// 모든 필드를 필수로 둔다. 선택 필드는 모델이 자주 건너뛰어서(실측) 빈 값 = "없음/그대로"로 표현한다.

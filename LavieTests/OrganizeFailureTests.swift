@@ -21,7 +21,18 @@ struct OrganizeFailureTests {
         #expect(OrganizeFailure.classify(DayParserError.unavailable, isOnline: true) == .failed(.unavailable))
         #expect(OrganizeFailure.classify(ClaudeError.attestationFailed, isOnline: true) == .failed(.verification))
         #expect(OrganizeFailure.classify(ClaudeError.missingCredential, isOnline: true) == .failed(.verification))
-        #expect(OrganizeFailure.classify(CocoaError(.featureUnsupported), isOnline: true) == .failed(nil))
+        #expect(OrganizeFailure.classify(CocoaError(.featureUnsupported), isOnline: true) == .failed(.unknown))
+        #expect(OrganizeFailure.classify(DayParserError.notADay, isOnline: true) == .failed(.notADay))
+    }
+
+    @Test func groupsCauses() {
+        for cause in [OrganizeFailure.slow, .incomplete, .unavailable, .verification, .unknown] {
+            #expect(cause.group == .ourSide)
+        }
+        #expect(OrganizeFailure.unreadable.group == .badInput)
+        #expect(OrganizeFailure.notADay.group == .badInput)
+        #expect(OrganizeFailure.Group.ourSide.title == "이번엔 정리를 못 했어요")
+        #expect(OrganizeFailure.Group.badInput.title == "정리할 내용을 찾지 못했어요")
     }
 
     @Test func connectionLossIsOfflineNotFailure() {
@@ -32,17 +43,39 @@ struct OrganizeFailureTests {
         #expect(OrganizeFailure.classify(DayParserError.timedOut, isOnline: false) == .offline)
     }
 
+    /// 예전 기록 · 모르는 코드는 우리 쪽 문제로 본다
     @MainActor
-    @Test func legacyErrorStringHasNoCause() {
+    @Test func legacyCodesAreOurSide() {
         let entry = DayEntry(date: .now)
         entry.pendingInput = "지어낸 글"
+        #expect(entry.failure == nil)
         entry.organizeError = "예전 실패 메시지"
         #expect(entry.organizeFailed)
-        #expect(entry.failure == nil)
-        entry.organizeFailure = "unknown-code"
-        #expect(entry.failure == nil)
+        #expect(entry.failure == .unknown)
+        entry.organizeFailure = "generic"
+        #expect(entry.failure?.group == .ourSide)
         entry.organizeFailure = OrganizeFailure.slow.rawValue
         #expect(entry.failure == .slow)
+        entry.organizeFailure = OrganizeFailure.notADay.rawValue
+        #expect(entry.failure?.group == .badInput)
+    }
+}
+
+struct InputCheckTests {
+    @Test(arguments: ["ㅁㄴㅇ", "~!@", "ㅋㅋㅋㅋ", "ㅎㅇ", "!!!", "", "   ", "1234", "😀😀😀", "ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ 아 진짜", "a!"])
+    func rejectsNothingToOrganize(_ text: String) {
+        #expect(!InputCheck.hasContent(text))
+    }
+
+    @Test(arguments: ["운동", "산책", "점심 국수", "회사 갔다 옴", "went to the gym", "카페 2시간", "ㅋㅋㅋ 카페 갔음 ㅋㅋㅋㅋ", "산책함 😊", "café"])
+    func acceptsDayText(_ text: String) {
+        #expect(InputCheck.hasContent(text))
+    }
+
+    /// 풀어 쓴 한글(NFD)도 완성형으로 센다
+    @Test func countsDecomposedHangul() {
+        let decomposed = "점심 국수".decomposedStringWithCanonicalMapping
+        #expect(InputCheck.hasContent(decomposed))
     }
 }
 
@@ -173,7 +206,7 @@ extension OrganizeConsentTests {
         }
     }
 
-    @Test func reviseReplacesPendingText() async throws {
+    @Test func rewriteReplacesPendingText() async throws {
         try await withConsent(.accepted) {
             let context = try makeContext()
             let entry = DayEntry(date: Date.now.startOfDay.adding(days: -505))
@@ -181,24 +214,77 @@ extension OrganizeConsentTests {
             let organizer = DayOrganizer(network: network(online: false), makeParser: { StubParser() }, usesPhotos: false)
             organizer.organize(entry, text: "처음 글", kind: .text, audioDuration: nil)
 
-            organizer.revise(entry, text: "고친 글", kind: .text, audioDuration: nil)
+            organizer.rewrite(entry, text: "고친 글", kind: .text, audioDuration: nil)
             #expect(entry.pendingInput == "고친 글")
         }
     }
 
-    @Test func keepForManualMovesTextOutOfPending() async throws {
+    /// 정리할 내용이 없는 글은 보내지 않고 입력 문제로 둔다 (오프라인이어도)
+    @Test func meaninglessInputIsNotSent() async throws {
         try await withConsent(.accepted) {
             let context = try makeContext()
             let entry = DayEntry(date: Date.now.startOfDay.adding(days: -506))
             context.insert(entry)
-            let organizer = DayOrganizer(network: network(online: true), makeParser: { StubParser(error: DayParserError.incomplete) }, usesPhotos: false)
-            organizer.organize(entry, text: "지어낸 글", kind: .text, audioDuration: nil)
-            await waitUntilDone(organizer, entry)
+            let parser = CountingParser()
+            let organizer = DayOrganizer(network: network(online: true), makeParser: { parser }, usesPhotos: false)
 
-            organizer.keepForManual(entry)
+            organizer.organize(entry, text: "ㅋㅋㅋㅋ", kind: .text, audioDuration: nil)
+            #expect(!organizer.isRunning(entry))
+            #expect(parser.calls.value == 0)
+            #expect(entry.failure == .unreadable)
+            #expect(entry.pendingInput == "ㅋㅋㅋㅋ")
+
+            let offline = DayOrganizer(network: network(online: false), makeParser: { parser }, usesPhotos: false)
+            offline.organize(entry, text: "~!@", kind: .text, audioDuration: nil)
+            #expect(entry.awaitingConnection == nil)
+            #expect(entry.failure?.group == .badInput)
+
+            // 다시 작성하기: 새 글로 바꿔 정리한다
+            organizer.rewrite(entry, text: "공원 산책하고 국수 먹음", kind: .text, audioDuration: nil)
+            await waitUntilDone(organizer, entry)
+            #expect(parser.calls.value == 1)
             #expect(entry.pendingInput == nil)
             #expect(!entry.organizeFailed)
-            #expect(entry.manualNote == "지어낸 글")
         }
+    }
+
+    /// 모델이 하루 이야기가 아니라고 하면 입력 문제
+    @Test func notADayPatchIsBadInput() async throws {
+        try await withConsent(.accepted) {
+            let context = try makeContext()
+            let entry = DayEntry(date: Date.now.startOfDay.adding(days: -507))
+            context.insert(entry)
+            let organizer = DayOrganizer(network: network(online: true), makeParser: { NotADayParser() }, usesPhotos: false)
+
+            organizer.organize(entry, text: "바나나 우주선 파란 냉장고", kind: .text, audioDuration: nil)
+            await waitUntilDone(organizer, entry)
+            #expect(entry.failure == .notADay)
+            #expect(entry.failure?.group == .badInput)
+            #expect(entry.blocks.isEmpty)
+            #expect(entry.pendingInput != nil)
+        }
+    }
+}
+
+/// 몇 번 불렸는지 센다
+private final class CallCount: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _value = 0
+    var value: Int { lock.withLock { _value } }
+    func add() { lock.withLock { _value += 1 } }
+}
+
+private struct CountingParser: DayParser {
+    let calls = CallCount()
+
+    @concurrent func parse(prompt: String) async throws -> DayPatch {
+        calls.add()
+        return DayPatch(summary: "지어낸 하루", changes: [BlockChange(action: .add, slot: PatchSlot.from(.morning), text: "공원 산책")])
+    }
+}
+
+private struct NotADayParser: DayParser {
+    @concurrent func parse(prompt: String) async throws -> DayPatch {
+        DayPatch(summary: "", changes: [], notADay: true)
     }
 }

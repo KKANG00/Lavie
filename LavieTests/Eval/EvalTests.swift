@@ -116,6 +116,7 @@ struct EvalTests {
                 patch = try await parser.parse(context)
             }
             result.seconds = Date.now.timeIntervalSince(started)
+            result.notADay = patch.notADay
             DayComposer.apply(patch, to: entry, context: context, resolver: SamplePlaceResolver())
 
             let raw = rawBox.value, usage = usageBox.value
@@ -157,6 +158,8 @@ struct EvalResult: Codable, Sendable {
     var outputTokens = 0
     var summary = ""
     var mood = ""
+    /// 하루 이야기가 아니라고 답했는지 (실제 기록 샘플이면 잘못 걸러진 것)
+    var notADay = false
     var error: String?
     var transcript = ""
 
@@ -165,7 +168,7 @@ struct EvalResult: Codable, Sendable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case sample, model, prompt, run, passed, total, failures, seconds, inputTokens, outputTokens, summary, mood, error
+        case sample, model, prompt, run, passed, total, failures, seconds, inputTokens, outputTokens, summary, mood, notADay, error
     }
 }
 

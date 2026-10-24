@@ -35,8 +35,15 @@ struct TranscriptEntity: Hashable {
 
 struct RecordScreen: View {
     let date: Date
-    /// 글 고치고 다시 정리: 정리 못 한 원문으로 채워 열고, 저장하면 원문을 바꿔 정리한다
-    var revising = false
+    /// 다시 작성하기: 저장하면 정리 못 한 원문을 새 글로 바꿔 정리한다. nil이면 보통 기록
+    var rewrite: Rewrite?
+
+    enum Rewrite {
+        /// 우리 쪽 문제: 원문으로 채워 연다
+        case keepText
+        /// 입력 문제: 빈 화면으로 연다
+        case blank
+    }
 
     /// 글로 쓰기가 기본(왼쪽). 말하기는 오른쪽. 마지막에 쓴 방식을 기억한다
     enum Mode: String, CaseIterable {
@@ -70,9 +77,9 @@ struct RecordScreen: View {
     @State private var highlightTask: Task<Void, Never>?
 
 
-    init(date: Date, revising: Bool = false) {
+    init(date: Date, rewrite: Rewrite? = nil) {
         self.date = date.startOfDay
-        self.revising = revising
+        self.rewrite = rewrite
         let day = date.startOfDay
         _entries = Query(filter: #Predicate<DayEntry> { $0.date == day })
     }
@@ -112,7 +119,7 @@ struct RecordScreen: View {
             scheduleHighlight()
         }
         .task {
-            if revising, let pending = entry?.pendingInput { transcript = pending }
+            if rewrite == .keepText, let pending = entry?.pendingInput { transcript = pending }
             #if DEBUG
             // 시뮬레이터 확인용: -LVRecordText "…" → 입력창을 채워 연다
             if transcript.isEmpty, let text = UserDefaults.standard.string(forKey: "LVRecordText") { transcript = text }
@@ -189,7 +196,7 @@ struct RecordScreen: View {
         // 하루 정리에 동의하지 않았으면 보내지 않고 저장만 한다
         guard OrganizeConsent.isAccepted else { return "저장하기" }
         if waitsForConnection { return "저장하고 연결되면 정리하기" }
-        if revising { return "다시 정리하기" }
+        if rewrite != nil { return "다시 정리하기" }
         return isAppending ? "더해서 정리하기" : "하루 정리하기"
     }
 
@@ -198,7 +205,7 @@ struct RecordScreen: View {
     private var offlineNotice: some View {
         if waitsForConnection {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "wifi.slash")
+                Image(systemName: "icloud.slash")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink2)
                     .padding(.top, 2)
@@ -255,7 +262,7 @@ struct RecordScreen: View {
             }
             .accessibilityLabel("닫기")
             Spacer()
-            Text(date.koString(revising ? "M월 d일 글 고치기" : isAppending ? "M월 d일 더 기록하기" : "M월 d일 기록하기"))
+            Text(date.koString(rewrite != nil ? "M월 d일 다시 작성하기" : isAppending ? "M월 d일 더 기록하기" : "M월 d일 기록하기"))
                 .font(LVFont.sans(15, .semibold))
             Spacer()
             Color.clear.frame(width: 44, height: 44)
@@ -576,8 +583,8 @@ struct RecordScreen: View {
         }()
         let kind: InputKind = mode == .voice ? .voice : .text
         let duration = mode == .voice ? elapsed : nil
-        if revising, day.pendingInput != nil {
-            DayOrganizer.shared.revise(day, text: text, kind: kind, audioDuration: duration)
+        if rewrite != nil, day.pendingInput != nil {
+            DayOrganizer.shared.rewrite(day, text: text, kind: kind, audioDuration: duration)
         } else {
             DayOrganizer.shared.organize(day, text: text, kind: kind, audioDuration: duration)
         }

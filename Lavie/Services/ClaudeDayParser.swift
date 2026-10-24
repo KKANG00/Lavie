@@ -67,7 +67,14 @@ nonisolated struct ClaudeDayParser: DayParser {
         )
         onRawResponse?(response.rawContent.jsonString)
         onUsage?(String(describing: session.usage))
-        let patch = response.content
+        try Self.validate(response.content)
+        return response.content
+    }
+
+    /// 잘린 · 빈 응답을 거른다 (던지면 parse가 한 번 더 시도한다)
+    nonisolated static func validate(_ patch: DayPatch) throws {
+        // 하루 이야기가 아니라는 답은 changes · summary가 비어도 정상이다
+        if patch.notADay { return }
         // 바뀐 블록이 없어도 정상일 수 있다: 기존 일에 감상만 덧붙인 입력 등 (실측 2026-10-22,
         // 이걸 실패로 보면 다시 시도해도 매번 같은 결과라 정리가 영영 안 끝났다). 잘린 · 빈 응답은 아래에서 거른다.
         // 스스로 센 개수의 절반도 못 내면 중간에 멈춘 것으로 본다 (실측: ±1은 흔해서 허용)
@@ -78,7 +85,6 @@ nonisolated struct ClaudeDayParser: DayParser {
         if patch.isBlank {
             throw DayParserError.incomplete
         }
-        return patch
     }
 }
 
@@ -87,12 +93,15 @@ nonisolated enum DayParserError: LocalizedError {
     case incomplete
     case timedOut
     case unavailable
+    /// 모델이 하루 이야기가 아니라고 답함 (DayPatch.notADay)
+    case notADay
 
     var errorDescription: String? {
         switch self {
         case .emptyResult, .incomplete: "정리 결과가 비어 있어요. 다시 시도해 주세요."
         case .timedOut: "응답이 너무 오래 걸려요. 네트워크를 확인하고 다시 시도해 주세요."
         case .unavailable: "지금은 정리할 수 없어요. 원문은 저장되어 있어요."
+        case .notADay: "정리할 내용을 찾지 못했어요."
         }
     }
 }
