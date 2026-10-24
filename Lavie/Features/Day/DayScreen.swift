@@ -392,7 +392,7 @@ struct DayScreen: View {
                         }
                         Button("화면 꾸미기", systemImage: "slider.horizontal.3") { showLayoutSheet = true }
                         Button("공유 카드 만들기", systemImage: "square.and.arrow.up") { showShareEditor = true }
-                        Button("다시 기록하기", systemImage: "arrow.counterclockwise", role: .destructive) {
+                        Button("기록 지우기", systemImage: "trash", role: .destructive) {
                             showWipeConfirm = true
                         }
                         .disabled(entry.map { DayOrganizer.shared.isRunning($0) } ?? false)
@@ -447,7 +447,7 @@ struct DayScreen: View {
         showRecord = true
     }
 
-    /// 다시 기록하기: 그날 기록을 모두 지우고 빈 날 화면으로 둔다
+    /// 기록 지우기: 그날 기록을 모두 지우고 빈 날 화면으로 둔다
     private func wipeDay() {
         guard let entry else { return }
         withAnimation(.snappy) { entry.wipe(in: modelContext) }
