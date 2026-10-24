@@ -2,7 +2,7 @@
 //  SettingsScreen.swift
 //  Lavie
 //
-//  하루 정리 동의 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · 데이터 · 개발용
+//  하루 정리 동의 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · iCloud 동기화 · 개발용
 //
 
 import AVFoundation
@@ -31,6 +31,8 @@ struct SettingsScreen: View {
     @State private var lock = AppLock.shared
     @State private var lockOn = AppLock.shared.isEnabled
     @State private var lockError: String?
+    @AppStorage(CloudSync.settingKey) private var iCloudOn = true
+    private var sync: CloudSync { .shared }
 
     var body: some View {
         NavigationStack {
@@ -82,11 +84,18 @@ struct SettingsScreen: View {
                     CalendarColorPicker(title: "오늘 테두리", hex: $todayBorderHex)
                 }
 
-                Section("데이터") {
-                    LabeledContent("저장 위치", value: "이 기기")
+                Section {
+                    Toggle("iCloud 동기화", isOn: $iCloudOn)
+                    Text(sync.statusText)
+                        .font(.footnote)
+                        .foregroundStyle(Theme.ink2)
                     #if DEBUG
                     Button("데이터 내보내기 (이후)") {}.disabled(true)
                     #endif
+                } header: {
+                    Text("데이터")
+                } footer: {
+                    Text("켜면 기록과 여행이 내 iCloud에 저장돼서, 앱을 지우거나 폰을 바꿔도 같은 Apple 계정이면 다시 보여요. 바꾼 설정은 앱을 다시 열면 적용돼요.")
                 }
 
                 #if DEBUG
@@ -98,11 +107,18 @@ struct SettingsScreen: View {
                         Text("연결 끊김").tag("offline")
                     }
                     Toggle("가짜 정리 결과 (API 안 씀)", isOn: $mockParser)
+                    // iCloud와 동기화 중이면 샘플이 진짜 기록과 섞여 올라가니 막는다
                     Button("샘플 데이터 다시 넣기") {
                         SampleData.deleteAll(in: modelContext)
                         SampleData.seed(into: modelContext)
                     }
+                    .disabled(sync.isActive)
                     Button("모든 데이터 지우기", role: .destructive) { confirmReset = true }
+                    if sync.isActive {
+                        Text("iCloud 동기화 중에는 샘플을 넣을 수 없어요. 지우면 같은 Apple 계정의 다른 기기에서도 지워져요.")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.record)
+                    }
                 }
                 #endif
 
@@ -111,6 +127,7 @@ struct SettingsScreen: View {
                 }
             }
             .task { weatherLegalURL = await WeatherFill.legalURL() }
+            .task { await sync.refreshAccount() }
             .navigationTitle("설정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -123,6 +140,8 @@ struct SettingsScreen: View {
             } message: { Text($0) }
             .confirmationDialog("하루 기록과 여행을 모두 지울까요?", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("모두 지우기", role: .destructive) { SampleData.deleteAll(in: modelContext) }
+            } message: {
+                if sync.isActive { Text("iCloud와 같은 Apple 계정의 다른 기기에서도 모두 지워져요.") }
             }
         }
     }

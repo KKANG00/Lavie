@@ -17,7 +17,7 @@ struct ClaudeParserTests {
     @Test func organizeThenAppend() async throws {
         let container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let date = Date.now.startOfDay
         let entry = DayEntry(date: date)
@@ -58,7 +58,7 @@ struct ClaudeParserTests {
     @Test func reactionToExistingEvent() async throws {
         let container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let date = Date.now.startOfDay
         let entry = DayEntry(date: date)

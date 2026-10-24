@@ -84,7 +84,7 @@ struct RecordScreen: View {
         _entries = Query(filter: #Predicate<DayEntry> { $0.date == day })
     }
 
-    private var entry: DayEntry? { entries.first }
+    private var entry: DayEntry? { DayEntry.primary(of: entries) }
     private var isRecording: Bool { recorder.isRecording }
     private var isPreparing: Bool { if case .preparing = recorder.phase { true } else { false } }
     private var isAppending: Bool { !(entry?.blocks.isEmpty ?? true) }
@@ -576,11 +576,7 @@ struct RecordScreen: View {
     private func organize() {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
-        let day = entry ?? {
-            let new = DayEntry(date: date)
-            modelContext.insert(new)
-            return new
-        }()
+        let day = entry ?? DayEntry.findOrCreate(date, in: modelContext)
         let kind: InputKind = mode == .voice ? .voice : .text
         let duration = mode == .voice ? elapsed : nil
         if rewrite != nil, day.pendingInput != nil {

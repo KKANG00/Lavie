@@ -52,11 +52,7 @@ enum SampleData {
     /// 개발용: 아무 날짜에나 시안의 하루를 넣는다. 그날 기록이 있으면 지우고 넣는다
     static func fillTestDay(_ date: Date, in context: ModelContext) {
         let date = date.startOfDay
-        let day = (try? context.fetch(FetchDescriptor<DayEntry>(predicate: #Predicate { $0.date == date })))?.first ?? {
-            let new = DayEntry(date: date)
-            context.insert(new)
-            return new
-        }()
+        let day = DayEntry.findOrCreate(date, in: context)
         day.wipe(in: context)
         day.inputs = [RawInput(createdAt: .now, kind: .text, text: demoTranscript, audioDuration: nil)]
         let dayContext = DayContext.make(date: date, entry: day, newInput: demoTranscript, photos: [])
@@ -76,8 +72,7 @@ enum SampleData {
         guard !didSeedRecord else { return }
         didSeedRecord = true
         fillTestDay(date, in: context)
-        let date = date.startOfDay
-        guard let day = (try? context.fetch(FetchDescriptor<DayEntry>(predicate: #Predicate { $0.date == date })))?.first else { return }
+        guard let day = DayEntry.find(date, in: context) else { return }
         if !append { day.wipe(in: context) }
         DayOrganizer.shared.organize(day, text: append ? seedAppendText : seedRecordText, kind: .text, audioDuration: nil)
     }
@@ -198,7 +193,7 @@ enum SampleData {
     static var previewContainer: ModelContainer {
         let container = try! ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         seed(into: container.mainContext)
         return container

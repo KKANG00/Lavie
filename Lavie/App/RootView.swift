@@ -48,6 +48,8 @@ struct AppShell: View {
                 RootView()
             } else {
                 OnboardingFlow {
+                    // 고른 값(iCloud 켬 · 끔)으로 저장소를 연다. 첫 실행이 아니면 이미 열려 있다
+                    CloudSync.shared.applyOnboardingChoice()
                     // 하루 화면의 기록하기 버튼에 첫 기록 팁을 띄운다
                     FirstRecordTip.onboardingDone = true
                     withAnimation(.easeInOut(duration: 0.3)) {

@@ -31,7 +31,7 @@ struct ShareCardTests {
     private func makeDay() throws -> (ModelContext, DayEntry) {
         let container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let context = ModelContext(container)
         let day = DayEntry(date: .now)

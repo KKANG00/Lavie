@@ -5,7 +5,7 @@
 - SwiftUI · SwiftData, iOS 27, Xcode 27.1
 - 정리: [ClaudeForFoundationModels](https://github.com/anthropics/ClaudeForFoundationModels) 0.2.x로 Claude Sonnet 5.5 호출 (effort medium)
 - 날씨: WeatherKit, 음악 앨범아트: iTunes Search API, 받아쓰기: 기기 내 Speech
-- 기록은 기기에만 저장 (계정 없음)
+- 기록은 기기에 저장, 켜면 iCloud(CloudKit 비공개 DB)로 같은 Apple 계정 기기끼리 동기화 (계정 · 로그인 없음)
 
 ## 시작하기
 
@@ -29,6 +29,15 @@
 - `Secrets.plist`는 기기용 빌드(Debug 포함)와 Release에서 빠진다 (`EXCLUDED_SOURCE_FILE_NAMES`). 폰에 설치되는 앱에는 키가 없다.
 - App Attest는 시뮬레이터에서 동작하지 않는다. Anthropic 콘솔의 App integrations에 팀 ID + 번들 ID로 등록돼 있다.
 - 엔타이틀먼트: Debug `Config/Lavie.entitlements`(development), Release `Config/LavieRelease.entitlements`(production).
+
+### iCloud 동기화
+
+- 컨테이너 `iCloud.com.kkang.lavie.app`, 비공개 DB. `Services/CloudSync.swift`가 저장소를 연다.
+- 온보딩 3쪽 "iCloud에 백업"(기본 켬) · 설정 › 데이터 "iCloud 동기화". 설정에서 바꾸면 **다음 실행부터** 적용.
+- 모델 규칙(CloudKit): 고유 제약 없음, 모든 속성은 기본값이나 옵셔널. 하루 하나는 `DayEntry.findOrCreate`로 지키고, 겹치면 `DayDedupe`가 실행할 때 · 받아 온 뒤 합친다. **`DayEntry(date:)`를 직접 만들지 말 것.**
+- 시뮬레이터는 샘플 데이터가 올라가지 않게 iCloud를 쓰지 않는다(`-LVSimCloud YES`로만). 샘플은 시뮬레이터 · 로컬 저장소에만 넣는다.
+- Debug 빌드는 CloudKit **development** 환경, Release(TestFlight · App Store)는 **production** 환경이라 서로 데이터가 안 보인다.
+- **출시 전**: [CloudKit Console](https://icloud.developer.apple.com) › `iCloud.com.kkang.lavie.app` › Schema › **Deploy Schema Changes**로 development 스키마를 production에 배포한다. 스키마는 development에서 첫 동기화 때 만들어진다. 배포 뒤엔 필드를 지우거나 이름을 바꿀 수 없다(추가만).
 
 ### 기기에 설치
 
@@ -89,6 +98,7 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVShowTips YES` | 팁(TipKit)을 조건과 상관없이 모두 띄운다 |
 | `-LVSeedRecord first` / `append` | 보고 있는 날에 지어낸 글을 기록하고 정리한다 (`append`는 시안의 하루에 더 기록하기). 실행마다 한 번 |
 | `-LVForceFailure 갈래` | 정리를 보내지 않고 실패시킨다: `ourSide`(우리 쪽 문제) · `badInput`(입력 문제) · `offline`(연결 끊김) |
+| `-LVSimCloud YES` | 시뮬레이터에서도 iCloud 저장소로 연다 (iCloud 로그인 안 된 시뮬레이터에서 상태 문구 확인용) |
 | `-LVOffline YES` | 계속 오프라인으로 본다 |
 | `-LVOfflineFor N` | N초 동안 오프라인으로 보다가 다시 연결 (자동 정리 · 알림 확인용) |
 | `-LVMockParser YES` | API를 부르지 않고 가짜 정리 결과를 쓴다 |
@@ -96,7 +106,7 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVStripPlaces YES` | 모든 장소 좌표를 지운다 (사진 위치 · 지도 검색으로 다시 채우고, 확인 안 된 장소 · 확인 시트를 본다) |
 | `-LVShareCard A` / `C` / `all` | 보고 있는 날의 공유 편집을 열고, 카드 PNG(기본 · `-names` 이름 보이기 · `-nosong` 음악 빼기)를 `/tmp/claude-501/share-out/`에 쓴다. `-LVShareSize story` / `feed`로 크기 하나만 |
 
-시뮬레이터 앱은 처음 실행할 때 예시 데이터를 넣는다.
+시뮬레이터 앱은 처음 실행할 때(온보딩을 마칠 때) 예시 데이터를 넣는다. 폰에는 넣지 않는다.
 
 ## 원칙
 

@@ -6,10 +6,15 @@
 import Foundation
 import SwiftData
 
+// iCloud(CloudKit) 동기화: 고유 제약 없음 · 모든 속성은 기본값이나 옵셔널.
+// 하루 하나는 앱 코드가 지킨다 (DayEntry.findOrCreate, 겹치면 DayDedupe가 합친다)
+
 @Model
 final class DayEntry {
-    /// 그날 0시(기기 타임존). 하루 하나.
-    @Attribute(.unique) var date: Date
+    /// 그날 0시(기기 타임존). 하루 하나 (findOrCreate로만 만든다)
+    var date: Date = Date.distantPast
+    /// 만든 시각. 같은 날이 두 기기에서 생겼을 때 남길 쪽을 정한다 (예전 기록은 nil)
+    var createdAt: Date?
     var summary: String?
     var weather: Weather?
     /// 하루 기분. 달력에 표시된다.
@@ -34,16 +39,24 @@ final class DayEntry {
     var awaitingConnection: Bool?
     /// 더 이상 쓰지 않는다 (예전 "직접 칸에 넣기"). 저장소 이전 없이 두려고 남겨 둔 속성
     var manualNote: String?
-    var inputs: [RawInput]
-    @Relationship(deleteRule: .cascade, inverse: \Block.day)
-    var blocks: [Block]
-    var updatedAt: Date
+    var inputs: [RawInput] = []
+    /// CloudKit은 관계가 옵셔널이어야 한다. 저장 이름은 예전 그대로 blocks (originalName), 코드에서는 blocks를 쓴다
+    @Relationship(deleteRule: .cascade, originalName: "blocks", inverse: \Block.day)
+    var blockList: [Block]? = []
+    var updatedAt: Date = Date.distantPast
 
+    /// 직접 부르지 말고 findOrCreate를 쓴다 (테스트 · 빈 저장소에 넣는 샘플만 예외)
     init(date: Date) {
         self.date = date.startOfDay
+        self.createdAt = .now
         self.inputs = []
-        self.blocks = []
+        self.blockList = []
         self.updatedAt = .now
+    }
+
+    var blocks: [Block] {
+        get { blockList ?? [] }
+        set { blockList = newValue }
     }
 
     func blocks(in slot: Slot) -> [Block] {
@@ -132,20 +145,20 @@ final class DayEntry {
 
 @Model
 final class Block {
-    var id: UUID
-    var slot: Slot
+    var id: UUID = UUID()
+    var slot: Slot = Slot.morning
     /// 대략 시각: 0시부터 분. "12:20" → 740
     var approxMinutes: Int?
-    var kind: BlockKind
-    var text: String
+    var kind: BlockKind = BlockKind.activity
+    var text: String = ""
     var foodName: String?
     var place: Place?
-    var people: [Person]
-    var photos: [PhotoRef]
-    var source: ValueSource
-    var needsReview: Bool
+    var people: [Person] = []
+    var photos: [PhotoRef] = []
+    var source: ValueSource = ValueSource.user
+    var needsReview: Bool = false
     /// 같은 시간대 안에서 시각이 없을 때 쓰는 순서
-    var order: Int
+    var order: Int = 0
     var day: DayEntry?
 
     init(

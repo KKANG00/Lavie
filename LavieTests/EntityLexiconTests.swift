@@ -13,7 +13,7 @@ struct EntityLexiconTests {
     @Test func loadsNamesFromPastBlocks() throws {
         let container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let day = DayEntry(date: .now)
         container.mainContext.insert(day)

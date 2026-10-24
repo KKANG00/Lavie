@@ -190,11 +190,7 @@ struct BlockEditSheet: View {
         block.needsReview = block.place?.needsConfirmation ?? false
 
         if existing == nil {
-            let entry = entries.first ?? {
-                let new = DayEntry(date: date)
-                modelContext.insert(new)
-                return new
-            }()
+            let entry = DayEntry.primary(of: entries) ?? DayEntry.findOrCreate(date, in: modelContext)
             block.order = (entry.blocks.map(\.order).max() ?? -1) + 1
             entry.blocks.append(block)
             entry.touch()

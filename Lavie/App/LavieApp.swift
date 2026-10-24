@@ -21,43 +21,39 @@ struct LavieApp: App {
         try? Tips.configure()
     }
 
-    var sharedModelContainer: ModelContainer = {
-        let schema = Schema([
-            DayEntry.self,
-            Block.self,
-            Trip.self,
-        ])
-        let modelConfiguration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
-
-        do {
-            let container = try ModelContainer(for: schema, configurations: [modelConfiguration])
-            #if DEBUG
-            seedSampleDataOnFirstLaunch(container)
-            // 시뮬레이터 확인용: -LVStripPlaces YES → 장소 좌표를 지운다 (확인 시트 · 흐린 핀 확인)
-            if UserDefaults.standard.bool(forKey: "LVStripPlaces") { SampleData.stripPlaceCoordinates(in: container.mainContext) }
-            #endif
-            return container
-        } catch {
-            fatalError("Could not create ModelContainer: \(error)")
-        }
-    }()
-
     var body: some Scene {
         WindowGroup {
-            AppShell()
-                .environment(router)
-                .preferredColorScheme(.light)
+            StoreRoot {
+                AppShell()
+                    .environment(router)
+                    .preferredColorScheme(.light)
+            }
         }
-        .modelContainer(sharedModelContainer)
+    }
+}
+
+/// 저장소(CloudSync)를 화면에 건넨다. 온보딩을 마치며 저장소를 열면 바뀐 컨테이너로 다시 그린다
+private struct StoreRoot<Content: View>: View {
+    @ViewBuilder var content: Content
+    private var sync: CloudSync { .shared }
+
+    var body: some View {
+        content.modelContainer(sync.container)
     }
 }
 
 #if DEBUG
 /// 개발 중 첫 실행에만 샘플 데이터를 넣는다. 설정 > 개발용에서 다시 넣거나 지울 수 있다.
-private func seedSampleDataOnFirstLaunch(_ container: ModelContainer) {
+/// 시뮬레이터에서만: 폰에 넣으면 iCloud로 올라가 진짜 기록과 섞일 수 있다 (CloudSync가 iCloud 저장소면 부르지 않는다)
+func seedSampleDataOnFirstLaunch(_ container: ModelContainer) {
+    #if targetEnvironment(simulator)
     let key = "didSeedSampleData"
-    guard !UserDefaults.standard.bool(forKey: key) else { return }
-    SampleData.seed(into: container.mainContext)
-    UserDefaults.standard.set(true, forKey: key)
+    if !UserDefaults.standard.bool(forKey: key) {
+        SampleData.seed(into: container.mainContext)
+        UserDefaults.standard.set(true, forKey: key)
+    }
+    // 시뮬레이터 확인용: -LVStripPlaces YES → 장소 좌표를 지운다 (확인 시트 · 흐린 핀 확인)
+    if UserDefaults.standard.bool(forKey: "LVStripPlaces") { SampleData.stripPlaceCoordinates(in: container.mainContext) }
+    #endif
 }
 #endif

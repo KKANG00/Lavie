@@ -83,7 +83,7 @@ struct EvalTests {
         do {
             let container = try ModelContainer(
                 for: DayEntry.self, Block.self, Trip.self,
-                configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+                configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
             )
             let entry = job.sample.makeEntry(in: container.mainContext)
             let before = Snapshot(entry: entry)

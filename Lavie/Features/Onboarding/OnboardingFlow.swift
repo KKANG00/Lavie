@@ -2,7 +2,7 @@
 //  OnboardingFlow.swift
 //  Lavie
 //
-//  첫 실행 온보딩 (디자인 C2): 1 환영 → 2 정리 미리보기 + 동의 → 3 잠금 · 권한 → 하루 탭(기록하기 안내).
+//  첫 실행 온보딩 (디자인 C2): 1 환영 → 2 정리 미리보기 + 동의 → 3 iCloud · 잠금 · 권한 → 하루 탭(기록하기 안내).
 //  동의는 진짜 선택이다: "정리 없이 쓰기"를 골라도 앱을 그대로 쓸 수 있다(App Review 5.1.2(i)).
 //  권한은 여기서 묻지 않는다. 쓸 때 묻는다.
 //
@@ -64,7 +64,7 @@ struct OnboardingFlow: View {
                 HStack(spacing: 8) {
                     Image(systemName: "iphone")
                         .font(.system(size: 14))
-                    Text("계정 없이, 기록은 이 iPhone에만 저장돼요")
+                    Text("계정 없이, 기록은 내 iPhone에 저장돼요")
                         .font(LVFont.sans(13))
                 }
                 .foregroundStyle(Theme.ink2)
@@ -161,11 +161,13 @@ struct OnboardingFlow: View {
     }
 }
 
-// MARK: - 3 잠금 · 권한
+// MARK: - 3 iCloud · 잠금 · 권한
 
 private struct LockStep: View {
     var onFinish: () -> Void
 
+    /// iCloud에 백업 (기본 켬). 마칠 때 CloudSync가 이 값으로 저장소를 연다
+    @AppStorage(CloudSync.settingKey) private var iCloudOn = true
     @State private var lock = AppLock.shared
     @State private var lockOn = AppLock.shared.isEnabled
     @State private var lockError: String?
@@ -179,11 +181,14 @@ private struct LockStep: View {
                             .font(LVFont.sans(26, .bold))
                             .foregroundStyle(Theme.ink)
                             .accessibilityAddTraits(.isHeader)
-                        Text("계정 없이, 기록은 이 iPhone에만 저장돼요.")
+                        Text(iCloudOn ? "계정 없이, 기록은 이 iPhone과 내 iCloud에 저장돼요." : "계정 없이, 기록은 이 iPhone에만 저장돼요.")
                             .font(LVFont.sans(15))
                             .foregroundStyle(Theme.ink2)
                     }
-                    lockCard
+                    VStack(spacing: 10) {
+                        iCloudCard
+                        lockCard
+                    }
                     permissions
                 }
                 .padding(.horizontal, 24)
@@ -204,6 +209,29 @@ private struct LockStep: View {
         .alert("잠금을 켜지 못했어요", isPresented: .constant(lockError != nil), presenting: lockError) { _ in
             Button("확인") { lockError = nil }
         } message: { Text($0) }
+    }
+
+    private var iCloudCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "icloud")
+                .font(.system(size: 20))
+                .foregroundStyle(Theme.ink2)
+                .frame(width: 22)
+            Toggle(isOn: $iCloudOn) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("iCloud에 백업")
+                        .font(LVFont.sans(15, .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text("앱을 지우거나 폰을 바꿔도 기록이 남아요")
+                        .font(LVFont.sans(12))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            .tint(Theme.ink)
+        }
+        .padding(14)
+        .background(Theme.card, in: .rect(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
     }
 
     private var lockCard: some View {
@@ -336,7 +364,7 @@ private struct ConsentDetailSheet: View {
                     paragraph("하루 정리하기를 누르면 그날 쓴 글을 Anthropic의 Claude로 보내 아침부터 밤까지 다섯 칸으로 나누고 하루요약을 받아 와요.")
                     paragraph("함께 보내는 것: 그날 찍은 사진의 촬영 시각과 대략적인 위치(소수 둘째 자리), 이미 정리된 칸의 한 줄 내용. 사진 원본과 녹음은 보내지 않아요.")
                     paragraph("말하기는 기기 안에서 글자로 받아쓰고, 녹음 파일은 저장하지 않아요.")
-                    paragraph("동의하지 않으면 아무것도 보내지 않아요. 쓴 글은 이 iPhone에 그대로 저장되고, 나중에 설정 › 하루 정리에서 켤 수 있어요.")
+                    paragraph("동의하지 않으면 아무것도 보내지 않아요. 쓴 글은 그대로 저장되고, 나중에 설정 › 하루 정리에서 켤 수 있어요.")
                 }
                 .padding(24)
             }

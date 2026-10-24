@@ -19,7 +19,7 @@ struct DayMergeTests {
     init() throws {
         container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         entry = DayEntry(date: date)
         container.mainContext.insert(entry)
@@ -129,7 +129,7 @@ struct SpecialDayTests {
     @Test func aiOnlySuggestsSpecialDay() throws {
         let container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let entry = DayEntry(date: .now)
         container.mainContext.insert(entry)
@@ -144,7 +144,7 @@ struct SpecialDayTests {
     @Test func confirmedSpecialDayIsNotReSuggested() throws {
         let container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let entry = DayEntry(date: .now)
         container.mainContext.insert(entry)
@@ -212,7 +212,7 @@ struct OrganizeConsentTests {
 
         let container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         let entry = DayEntry(date: Date.now.startOfDay.adding(days: -400))
         container.mainContext.insert(entry)

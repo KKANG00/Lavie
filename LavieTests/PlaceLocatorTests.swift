@@ -165,7 +165,7 @@ struct PlaceLocatorTests {
     init() throws {
         container = try ModelContainer(
             for: DayEntry.self, Block.self, Trip.self,
-            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         )
         entry = DayEntry(date: day)
         container.mainContext.insert(entry)
@@ -303,7 +303,7 @@ struct PlaceLocatorTests {
 @MainActor
 struct PlaceBiasTests {
     @Test func fallsBackToNearbyDayWhenDayHasNoClue() throws {
-        let container = try ModelContainer(for: DayEntry.self, Block.self, Trip.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try ModelContainer(for: DayEntry.self, Block.self, Trip.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let today = Date.now.startOfDay
         let other = DayEntry(date: today.adding(days: -2))
         container.mainContext.insert(other)
@@ -330,7 +330,7 @@ struct PlaceAutoRulesTests {
     }
 
     @Test func personalNamesAreNotSearched() async throws {
-        let container = try ModelContainer(for: DayEntry.self, Block.self, Trip.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try ModelContainer(for: DayEntry.self, Block.self, Trip.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let entry = DayEntry(date: Date.now.startOfDay)
         container.mainContext.insert(entry)
         let block = Block(slot: .night, text: "쉼", place: Place(name: "우리 집", confirmed: false))
@@ -347,7 +347,7 @@ struct PlaceAutoRulesTests {
     }
 
     @Test func reusesConfirmedPlaceFromAnotherDayAsCandidate() async throws {
-        let container = try ModelContainer(for: DayEntry.self, Block.self, Trip.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try ModelContainer(for: DayEntry.self, Block.self, Trip.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         let today = Date.now.startOfDay
         let before = DayEntry(date: today.adding(days: -40))
         container.mainContext.insert(before)

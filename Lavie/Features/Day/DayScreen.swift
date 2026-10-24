@@ -132,7 +132,7 @@ struct DayScreen: View {
     /// 하루 넘김으로 날짜가 바뀌면 모든 쪽을 맨 위로 (지난 날의 스크롤 위치를 들고 가지 않는다)
     private var pageResetKey: AnyHashable? { isPaged ? AnyHashable(router.selectedDate) : nil }
 
-    private var entry: DayEntry? { entries.first }
+    private var entry: DayEntry? { DayEntry.primary(of: entries) }
     private var trip: Trip? { trips.first { $0.contains(date) } }
 
     var body: some View {

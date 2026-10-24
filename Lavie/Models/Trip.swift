@@ -10,14 +10,14 @@ import SwiftData
 
 @Model
 final class Trip {
-    var id: UUID
-    var title: String
+    var id: UUID = UUID()
+    var title: String = ""
     var emoji: String?
     /// 시작일 0시
-    var startDate: Date
+    var startDate: Date = Date.distantPast
     /// 종료일 0시 (포함)
-    var endDate: Date
-    var createdAt: Date
+    var endDate: Date = Date.distantPast
+    var createdAt: Date = Date.distantPast
 
     init(title: String, emoji: String? = nil, startDate: Date, endDate: Date) {
         self.id = UUID()
