@@ -49,6 +49,8 @@ private struct DayPager: View {
         // 안전 영역은 각 쪽 안쪽 여백으로 돌려준다. 일반 iPhone 세로는 가로 안전 영역이 0이라 그대로다.
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
+            // 쪽이 제자리에 섰을 때의 원점. 넘기는 동안에도 접는 선(Duo 반쯤 접음)을 쪽 기준으로 고정한다
+            let pageOrigin = CGPoint(x: proxy.frame(in: .global).minX - insets.leading, y: proxy.frame(in: .global).minY)
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     ForEach(days, id: \.self) { day in
@@ -56,6 +58,7 @@ private struct DayPager: View {
                             .safeAreaPadding(.leading, insets.leading)
                             .safeAreaPadding(.trailing, insets.trailing)
                             .frame(width: proxy.size.width + insets.leading + insets.trailing)
+                            .foldSpace("dayPage", origin: pageOrigin)
                             // 옆 날은 넘길 때만 보이는 쪽이라 VoiceOver에서 뺀다
                             .accessibilityHidden(day != router.selectedDate)
                     }
@@ -101,6 +104,7 @@ struct DayScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(AppRouter.self) private var router
     @Environment(\.isSpread) private var isSpread
+    @Environment(\.foldPosture) private var fold
     @Query private var entries: [DayEntry]
     @Query(sort: \Trip.startDate) private var trips: [Trip]
 
@@ -204,11 +208,18 @@ struct DayScreen: View {
 
     // MARK: - Layout
 
-    /// 접힘: 한 줄. 펼침: 왼쪽 페이지(요약 · 지도 · 사진) + 오른쪽 페이지(시간대 블록)
+    /// 접힘: 한 줄. 펼침 · 책 자세: 왼쪽 페이지(요약 · 지도 · 사진) + 오른쪽 페이지(시간대 블록)
+    /// 탁상 자세(하루 탭만): 위는 한 줄 내용, 아래는 날짜 넘김 · 기록하기
     /// 같은 DayScreen 안에서 배치만 바꾸므로 접고 펼쳐도 날짜 · 접은 시간대 · 시트 상태가 그대로다
     @ViewBuilder
     private var layout: some View {
-        if isSpread, let entry, !entry.blocks.isEmpty {
+        if isPaged, fold?.isTabletop == true {
+            FoldStack {
+                SpreadPage(scrollsToTopOn: pageResetKey) { column }
+            } bottom: {
+                tabletopControls
+            }
+        } else if isSpread, let entry, !entry.blocks.isEmpty {
             Spread {
                 SpreadPage(scrollsToTopOn: pageResetKey) {
                     header
@@ -224,32 +235,68 @@ struct DayScreen: View {
                 .safeAreaInset(edge: .bottom) { bottomBar }
             }
         } else {
-            SpreadPage(scrollsToTopOn: pageResetKey) {
-                header
-                if let entry { OrganizingBanner(entry: entry, onRewrite: rewrite) }
-                if let entry, !entry.blocks.isEmpty {
-                    DaySummaryCard(entry: entry, showsTips: !isPaged || date == router.selectedDate, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
-                    // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
-                    if trip != nil { routeCard(entry) }
-                    slotSections(entry)
-                    if showsPhotos {
-                        DayPhotosSection(entry: entry)
-                            .padding(.top, 8)
-                    }
-                } else if entry?.pendingInput == nil {
-                    emptyDay
-                } else if let entry {
-                    // 정리 전 · 실패 · 연결 기다림: 칸 이름만. 다시 연결돼 정리 중이면 채워질 자리를 보여 준다
-                    let organizer = DayOrganizer.shared
-                    if !organizer.isRunning(entry) {
-                        PendingSlotRows()
-                    } else if organizer.isResumed(entry) {
-                        PendingSlotRows(loading: true)
-                    }
-                }
-            }
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            SpreadPage(scrollsToTopOn: pageResetKey) { column }
+                .safeAreaInset(edge: .bottom) { bottomBar }
         }
+    }
+
+    /// 한 줄 배치의 내용
+    @ViewBuilder
+    private var column: some View {
+        header
+        if let entry { OrganizingBanner(entry: entry, onRewrite: rewrite) }
+        if let entry, !entry.blocks.isEmpty {
+            DaySummaryCard(entry: entry, showsTips: !isPaged || date == router.selectedDate, onPickMood: { showMoodPicker = true }, onEditSong: { showSongEditor = true })
+            // 경로 지도는 여행 날에만 (일상 날은 장소 칩으로 충분)
+            if trip != nil { routeCard(entry) }
+            slotSections(entry)
+            if showsPhotos {
+                DayPhotosSection(entry: entry)
+                    .padding(.top, 8)
+            }
+        } else if entry?.pendingInput == nil {
+            emptyDay
+        } else if let entry {
+            // 정리 전 · 실패 · 연결 기다림: 칸 이름만. 다시 연결돼 정리 중이면 채워질 자리를 보여 준다
+            let organizer = DayOrganizer.shared
+            if !organizer.isRunning(entry) {
+                PendingSlotRows()
+            } else if organizer.isResumed(entry) {
+                PendingSlotRows(loading: true)
+            }
+        }
+    }
+
+    /// 탁상 자세 아래쪽: 날짜 넘김 + 기록하기 · 더 보기
+    private var tabletopControls: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 8) {
+                dayStepButton("이전 날", systemImage: "chevron.left", days: -1)
+                Spacer()
+                Text(date.koString("M월 d일 EEEE"))
+                    .font(LVFont.sans(15, .semibold))
+                    .foregroundStyle(Theme.ink2)
+                Spacer()
+                dayStepButton("다음 날", systemImage: "chevron.right", days: 1)
+            }
+            .padding(.horizontal, 16)
+            bottomBar
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func dayStepButton(_ title: String, systemImage: String, days: Int) -> some View {
+        Button {
+            router.selectedDate = router.selectedDate.adding(days: days)
+        } label: {
+            Image(systemName: systemImage)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.ink)
+                .frame(width: 54, height: 54)
+                .background(Theme.card, in: .circle)
+                .overlay(Circle().stroke(Theme.border))
+        }
+        .accessibilityLabel(title)
     }
 
     @ViewBuilder

@@ -56,6 +56,8 @@ struct RecordScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isSpread) private var isSpread
+    /// 하루 쪽에서 띄워도 접는 선은 창 기준으로
+    @Environment(\.windowFoldPosture) private var fold
     @Query private var entries: [DayEntry]
     @State private var dayPhotos: [PhotoRef] = []
 
@@ -104,6 +106,7 @@ struct RecordScreen: View {
 
     var body: some View {
         layout
+        .environment(\.foldPosture, fold)
         .background(Theme.background)
         .onDisappear {
             timerTask?.cancel()
@@ -144,10 +147,37 @@ struct RecordScreen: View {
     // MARK: - Layout
 
     /// 접힘: 한 줄. 펼침: 왼쪽 페이지(받아쓰기) + 오른쪽 페이지(일정 · 사진 · 찾은 것을 보며 떠올리기)
+    /// 탁상 자세: 위(받아쓰기 · 정리하기) + 아래(쓰기 방식 · 녹음 · 일정 · 찾은 것)
     /// 배치만 바꾸므로 접고 펼쳐도 받아쓴 내용 · 녹음이 이어진다
     @ViewBuilder
     private var layout: some View {
-        if isSpread {
+        if fold?.isTabletop == true {
+            FoldStack {
+                VStack(spacing: 12) {
+                    topBar
+                    offlineNotice
+                    transcriptCard
+                    organizeButton
+                }
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .padding(.bottom, 12)
+            } bottom: {
+                ScrollView {
+                    VStack(spacing: 16) {
+                        modePicker
+                        if mode == .voice { recorderBar }
+                        calendarStrip
+                        detectedChips
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
+                }
+                .scrollIndicators(.hidden)
+            }
+            // 키보드는 아래 반쪽을 덮는다. 접는 선 위치는 그대로 둔다
+            .ignoresSafeArea(.keyboard)
+        } else if isSpread {
             Spread(leftFraction: 0.55) {
                 VStack(spacing: 16) {
                     topBar

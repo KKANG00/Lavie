@@ -30,6 +30,8 @@ struct LavieApp: App {
                 AppShell()
                     .environment(router)
                     .preferredColorScheme(.light)
+                    // Duo 반쯤 접음(책 · 탁상 자세)
+                    .readsFoldPosture()
             }
         }
     }

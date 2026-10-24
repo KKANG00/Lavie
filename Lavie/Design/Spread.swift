@@ -6,6 +6,7 @@
 //  가로 · 세로 크기 등급이 모두 regular일 때만 펼침으로 본다.
 //  - 큰 iPhone을 가로로 눕히면 세로가 compact라 한 줄 그대로 (iPad는 출시 대상 아님)
 //  - 접으면 각 화면이 원래 한 줄 레이아웃으로 돌아간다
+//  - 책 자세(반쯤 접음)면 가운데 자국을 접는 선에 맞춘다 (Hinge.swift)
 //
 
 import SwiftUI
@@ -17,17 +18,19 @@ extension EnvironmentValues {
 
 /// 왼쪽 · 오른쪽 페이지 + 가운데 접힌 자국
 struct Spread<Left: View, Right: View>: View {
-    /// 왼쪽 페이지가 차지하는 비율
+    /// 왼쪽 페이지가 차지하는 비율 (책 자세면 접는 선이 우선)
     var leftFraction: CGFloat = 0.45
     @ViewBuilder var left: Left
     @ViewBuilder var right: Right
+    @Environment(\.foldPosture) private var fold
 
     var body: some View {
         GeometryReader { proxy in
+            let foldX = fold.flatMap { $0.isBook ? $0.offset(in: proxy) : nil }
             HStack(spacing: 0) {
                 left
-                    .frame(width: proxy.size.width * leftFraction)
-                SpreadGutter()
+                    .frame(width: foldX.map { $0 - 0.5 } ?? proxy.size.width * leftFraction)
+                SpreadGutter(axis: .vertical)
                 right
                     .frame(maxWidth: .infinity)
             }
@@ -35,20 +38,43 @@ struct Spread<Left: View, Right: View>: View {
     }
 }
 
-/// 가운데 접힌 자국: 가는 선 + 양쪽으로 옅은 그림자
-private struct SpreadGutter: View {
+/// 탁상 자세: 위(내용) · 아래(조작)를 접는 선에서 나눈다. 접는 선을 모르면 반반
+struct FoldStack<Top: View, Bottom: View>: View {
+    @ViewBuilder var top: Top
+    @ViewBuilder var bottom: Bottom
+    @Environment(\.foldPosture) private var fold
+
     var body: some View {
+        GeometryReader { proxy in
+            let foldY = fold.flatMap { $0.isTabletop ? $0.offset(in: proxy) : nil }
+            VStack(spacing: 0) {
+                top
+                    .frame(height: foldY.map { $0 - 0.5 } ?? proxy.size.height / 2)
+                SpreadGutter(axis: .horizontal)
+                bottom
+                    .frame(maxHeight: .infinity)
+            }
+        }
+    }
+}
+
+/// 접힌 자국: 가는 선 + 양쪽으로 옅은 그림자. vertical이면 세로 선
+private struct SpreadGutter: View {
+    let axis: Axis
+
+    var body: some View {
+        let vertical = axis == .vertical
         ZStack {
             LinearGradient(
                 colors: [.black.opacity(0), .black.opacity(0.04), .black.opacity(0)],
-                startPoint: .leading,
-                endPoint: .trailing
+                startPoint: vertical ? .leading : .top,
+                endPoint: vertical ? .trailing : .bottom
             )
-            .frame(width: 24)
-            Theme.border.frame(width: 1)
+            .frame(width: vertical ? 24 : nil, height: vertical ? nil : 24)
+            Theme.border.frame(width: vertical ? 1 : nil, height: vertical ? nil : 1)
         }
-        .frame(width: 1)
-        .ignoresSafeArea(edges: .vertical)
+        .frame(width: vertical ? 1 : nil, height: vertical ? nil : 1)
+        .ignoresSafeArea(edges: vertical ? .vertical : .horizontal)
         .accessibilityHidden(true)
     }
 }
