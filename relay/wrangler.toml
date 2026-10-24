@@ -1,0 +1,14 @@
+# 라비 장소 검색 중계 (Cloudflare Workers)
+# 네이버 API HUB 키는 여기 두지 않는다: `npx wrangler secret put NAVER_KEY_ID` 등으로 넣는다
+name = "lavie-search"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+
+# 기기(접속 IP)당 분당 요청 수 제한
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60

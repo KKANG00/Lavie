@@ -4,7 +4,7 @@
 //
 //  기록 속 장소에 좌표를 붙인다.
 //  ① 블록 사진의 촬영 위치: 믿을 만하니 바로 확정 (사용자가 바꿀 수 있다)
-//  ② 장소 이름 지도 검색(MKLocalSearch): 틀릴 때가 많아 후보로만 두고 "확인 필요"
+//  ② 장소 이름 지도 검색(네이버 → 없으면 MKLocalSearch, NaverPlaceSearch.swift): 틀릴 수 있어 후보로만 두고 "확인 필요"
 //  검색은 그날 다른 장소 · 사진 위치 근처로 좁힌다. 한 번에 하나씩, 조금씩 쉬면서, 한 번에 몇 개까지만.
 //  오프라인이거나 검색이 막히면 조용히 멈췄다가 다음에(정리 후 · 지도를 볼 때) 다시 한다.
 //  "지도에서 빼기"한 장소는 다시 찾지 않는다.
@@ -187,7 +187,7 @@ final class PlaceLocator {
     /// 마지막으로 줄 세운 일. 다음 일은 이게 끝난 뒤 시작한다 (검색이 겹치지 않게)
     private var tail: Task<Void, Never>?
 
-    init(searcher: PlaceSearching = MapKitPlaceSearch(), network: NetworkMonitor = .shared, delay: Duration = .milliseconds(600)) {
+    init(searcher: PlaceSearching = PreferredPlaceSearch(), network: NetworkMonitor = .shared, delay: Duration = .milliseconds(600)) {
         self.searcher = searcher
         self.network = network
         self.delay = delay
