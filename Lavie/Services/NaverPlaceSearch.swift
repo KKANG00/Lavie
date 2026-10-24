@@ -37,6 +37,7 @@ struct NaverPlaceSearch: PlaceSearching {
         struct Item: Decodable {
             let name: String
             let address: String?
+            let category: String?
             let latitude: Double
             let longitude: Double
         }
@@ -60,7 +61,8 @@ struct NaverPlaceSearch: PlaceSearching {
                 address: item.address,
                 latitude: item.latitude,
                 longitude: item.longitude,
-                mapItemId: "naver:\(item.latitude),\(item.longitude)"
+                mapItemId: "naver:\(item.latitude),\(item.longitude)",
+                category: item.category
             )
         }
     }
