@@ -105,7 +105,7 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-LVSeedRecord first` / `append` | 보고 있는 날에 지어낸 글을 기록하고 정리한다 (`append`는 시안의 하루에 더 기록하기). 실행마다 한 번 |
 | `-LVForceFailure 갈래` | 정리를 보내지 않고 실패시킨다: `ourSide`(우리 쪽 문제) · `badInput`(입력 문제) · `offline`(연결 끊김) · `capped`(오늘 정리 상한 도달) |
 | `-LVQuotaUsed N` | 오늘 정리를 N번 한 것으로 시작 (`2` → 한 번 남음, `3` → 상한) |
-| `-LVSlowOrganize N` | 정리를 N초 늦춘다 (20초 · 40초 뒤 바뀌는 "정리하고 있어요" 문구 확인용) |
+| `-LVSlowOrganize N` | 정리를 N초 늦춘다 (10초 · 20초 뒤 바뀌는 "정리하고 있어요" 문구 확인용) |
 | `-LVQuotaOff YES` | 하루 정리 상한을 적용하지 않는다 (설정 › 개발용 "정리 상한 끄기") |
 | `-LVSimCloud YES` | 시뮬레이터에서도 iCloud 저장소로 연다 (iCloud 로그인 안 된 시뮬레이터에서 상태 문구 확인용) |
 | `-LVOffline YES` | 계속 오프라인으로 본다 |
