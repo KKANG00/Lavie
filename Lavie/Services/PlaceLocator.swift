@@ -49,6 +49,8 @@ nonisolated struct PlaceCandidate: Hashable, Sendable, Identifiable {
     var latitude: Double
     var longitude: Double
     var mapItemId: String?
+    /// 업종 (네이버 검색 결과에만, 예: "카페,디저트>카페")
+    var category: String? = nil
 
     var id: String { mapItemId ?? "\(latitude),\(longitude)" }
     var point: GeoPoint { GeoPoint(latitude: latitude, longitude: longitude) }
