@@ -15,6 +15,11 @@ import SwiftUI
 struct SettingsScreen: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    #if DEBUG
+    /// 개발용: 정리를 보내지 않고 이 원인으로 실패시킨다 (OrganizeFailure.forcedError)
+    @AppStorage("LVForceFailure") private var forceFailure = ""
+    @AppStorage("LVMockParser") private var mockParser = false
+    #endif
     @Environment(\.openURL) private var openURL
     @AppStorage("weatherAutoFill") private var weatherAutoFill = true
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
@@ -86,6 +91,16 @@ struct SettingsScreen: View {
 
                 #if DEBUG
                 Section("개발용") {
+                    Picker("정리 실패 흉내", selection: $forceFailure) {
+                        Text("끔").tag("")
+                        Text("오래 걸림").tag("slow")
+                        Text("결과가 비거나 덜 옴").tag("incomplete")
+                        Text("잠시 쓸 수 없음").tag("unavailable")
+                        Text("앱 확인 문제").tag("verification")
+                        Text("원인 모름").tag("generic")
+                        Text("연결 끊김").tag("offline")
+                    }
+                    Toggle("가짜 정리 결과 (API 안 씀)", isOn: $mockParser)
                     Button("샘플 데이터 다시 넣기") {
                         SampleData.deleteAll(in: modelContext)
                         SampleData.seed(into: modelContext)
