@@ -18,7 +18,7 @@ struct OrganizeDemoCard: View {
     @State private var start = Date.now
 
     static let loop: Double = 9800
-    static let height: CGFloat = 396
+    static let height: CGFloat = 418
 
     var body: some View {
         Group {
@@ -45,7 +45,7 @@ struct OrganizeDemoCard: View {
             if playing { start = .now }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("정리 예시. 아침엔 한강에서 러닝하고 점심은 하늘이랑 국수, 오후엔 카페에서 책, 저녁엔 집에서 카레, 밤엔 영화를 봤다는 글이 다섯 시간대로 나뉘고 하루요약이 채워져요.")
+        .accessibilityLabel("정리 예시. 아침에 한강 러닝, 점심엔 하늘이랑 떡볶이, 오후엔 카페에서 수다와 책, 저녁엔 카레, 밤에 슬픈 영화를 봤다는 글이 다섯 시간대로 나뉘고 하루요약이 채워져요.")
     }
 
     private func elapsed(at date: Date) -> Double {
@@ -105,7 +105,7 @@ private struct DemoFrame: View {
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 8)
-                    .frame(height: 96, alignment: .topLeading)
+                    .frame(height: 118, alignment: .topLeading)
                     .background(Theme.background, in: .rect(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
                 Text("하루 정리하기")
@@ -129,7 +129,7 @@ private struct DemoFrame: View {
                     .lineSpacing(3)
                 HStack(spacing: 10) {
                     let mood = Ease.spring(0.3, 0.55, t - 7250)
-                    Text("😊")
+                    Text("🥹")
                         .font(.system(size: 18))
                         .frame(width: 32, height: 32)
                         .background(Theme.chip, in: .rect(cornerRadius: 10))
@@ -149,13 +149,13 @@ private struct DemoFrame: View {
             }
             .padding(.horizontal, 13)
             .padding(.vertical, 11)
-            .frame(maxWidth: .infinity, minHeight: 132, maxHeight: 132, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 154, maxHeight: 154, alignment: .topLeading)
             .background(Theme.card, in: .rect(cornerRadius: 14))
             .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.border))
             .opacity(result)
             .offset(y: 8 * (1 - result))
         }
-        .frame(height: 140, alignment: .top)
+        .frame(height: 162, alignment: .top)
     }
 
     private var staticTop: some View {
@@ -181,7 +181,7 @@ private struct DemoFrame: View {
 
     private var staticSummary: some View {
         HStack(spacing: 10) {
-            Text("😊")
+            Text("🥹")
                 .font(.system(size: 18))
                 .frame(width: 32, height: 32)
                 .background(Theme.chip, in: .rect(cornerRadius: 10))
@@ -364,24 +364,24 @@ private enum DemoScript {
 
     /// 쓰는 도중 저절로 줄이 바뀌면 글이 다시 배치되며 깜박여서, 줄은 미리 나눠 둔다
     static let segments: [Segment] = [
-        .init(text: "아침엔 "), .init(text: "한강", kind: .place), .init(text: "에서 러닝하고, 점심은 "),
-        .init(text: "하늘", kind: .person), .init(text: "이랑 "), .init(text: "국수", kind: .food),
-        .init(text: " 먹었어.\n오후엔 "), .init(text: "카페", kind: .place), .init(text: "에서 책 읽고, 저녁엔 집에서 "),
-        .init(text: "카레", kind: .food), .init(text: " 먹고\n밤엔 영화 보고 잤어."),
+        .init(text: "아침에 일찍 일어나서 "), .init(text: "한강", kind: .place), .init(text: " 러닝했어!\n점심엔 "),
+        .init(text: "하늘", kind: .person), .init(text: "이 만나서 "), .init(text: "떡볶이", kind: .food),
+        .init(text: " 먹고,\n"), .init(text: "카페", kind: .place), .init(text: "에서 3시간 동안 수다 떨고 책도 읽었어.\n저녁은 "),
+        .init(text: "카레", kind: .food), .init(text: " 해 먹고, 밤에 본 영화가 너무 슬펐어."),
     ]
 
     static let length = segments.reduce(0) { $0 + $1.text.count }
 
     static let rows: [Row] = [
-        .init(slot: .morning, block: "한강에서 러닝"),
-        .init(slot: .lunch, block: "하늘이랑 국수 먹음"),
-        .init(slot: .afternoon, block: "카페에서 책 읽기"),
-        .init(slot: .dinner, block: "집에서 카레 먹음"),
-        .init(slot: .night, block: "영화 보고 잠"),
+        .init(slot: .morning, block: "한강 러닝"),
+        .init(slot: .lunch, block: "하늘이랑 떡볶이 먹음"),
+        .init(slot: .afternoon, block: "카페에서 3시간 수다 떨고 책 읽음"),
+        .init(slot: .dinner, block: "카레 해 먹음"),
+        .init(slot: .night, block: "영화 봄, 너무 슬펐음"),
     ]
 
-    /// 실제 정리 결과(기본 말투 "한 줄 제목처럼", 2026-10-25)에서 고른 문장
-    static let summary = "러닝하고 국수 먹고 책 읽고 영화 보며 마무리한 차분한 날"
+    /// 실제 정리 결과(기본 말투 "한 줄 제목처럼", 2026-10-25, 6번 중 고름)에서 고른 문장
+    static let summary = "러닝하고 하늘이랑 수다 떨고 슬픈 영화로 마무리한 알찬 날"
 }
 
 // MARK: - 이징 (스토리보드 값)
