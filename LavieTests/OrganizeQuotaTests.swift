@@ -178,7 +178,7 @@ extension OrganizeConsentTests {
     }
 
     /// 결과가 붙은 성공만 센다. 실패 · 입력 문제 · 연결 대기 · 동의 전 저장은 세지 않는다
-    @Test func onlySuccessfulOrganizeCounts() async throws {
+    @Test func successAndLongNotADayCount() async throws {
         try await withAccepted {
             let context = try quotaContext()
             let quota = OrganizeQuota(local: MemoryUsageStore())
@@ -200,6 +200,12 @@ extension OrganizeConsentTests {
             notADay.organize(day(2), text: "바나나 우주선 파란 냉장고", kind: .text, audioDuration: nil)
             await waitAll(notADay)
             #expect(quota.usedToday == 0)
+
+            // 긴 글을 읽고 하루가 아니라고 한 건 센다 (그만큼 비용이 들었다)
+            notADay.organize(day(6), text: String(repeating: "책에 나온 문장을 길게 옮겨 적은 글. ", count: 12), kind: .text, audioDuration: nil)
+            await waitAll(notADay)
+            #expect(quota.usedToday == 1)
+            quota.resetToday()
 
             // 연결 대기 · 정리 중 연결 끊김
             let offline = DayOrganizer(network: onlineNetwork(false), makeParser: { QuotaStubParser() }, usesPhotos: false, quota: quota)

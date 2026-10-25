@@ -93,6 +93,12 @@ final class OrganizeQuota {
 
     /// 하루 정리 상한
     static let dailyLimit = 3
+    /// 이 글자 수 이상인데 "하루 기록이 아님"으로 끝난 정리도 한 번으로 센다
+    static let notADayCountsFrom = 200
+
+    static func countsNotADay(_ text: String) -> Bool {
+        InputCheck.length(text) >= notADayCountsFrom
+    }
     nonisolated static let storageKey = "organizeUsage"
 
     /// 마지막으로 센 값 (오늘이 아니면 오늘은 0번)
@@ -154,7 +160,7 @@ final class OrganizeQuota {
         return usedToday + inFlight >= Self.dailyLimit
     }
 
-    /// 정리 한 번 성공
+    /// 정리 한 번 (성공, 또는 긴 글이 하루 기록이 아니라고 판단된 경우)
     func recordSuccess() {
         set(OrganizeUsage(day: today, count: usedToday + 1))
     }

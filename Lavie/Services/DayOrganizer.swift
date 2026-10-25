@@ -209,6 +209,10 @@ final class DayOrganizer {
                     await PhotoLibrary.fillThumbnails(in: entry.blocks)
                 }
             } catch {
+                // 긴 글을 Claude가 읽고 "하루 기록이 아님"이라 답한 건 한 번으로 센다 (짧은 글은 비용이 적어 세지 않는다)
+                if case DayParserError.notADay = error, OrganizeQuota.countsNotADay(text) {
+                    quota.recordSuccess()
+                }
                 switch OrganizeFailure.classify(error, isOnline: network.isOnline) {
                 case .offline:
                     // 연결이 끊겨 못 한 건 실패로 보지 않는다
