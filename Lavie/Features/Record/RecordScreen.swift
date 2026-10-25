@@ -102,6 +102,8 @@ struct RecordScreen: View {
     /// 동의했는데 오늘 정리 횟수를 다 씀: 저장만 하고 내일 정리한다
     private var waitsForQuota: Bool { OrganizeConsent.isAccepted && quota.isCapped(inFlight: DayOrganizer.shared.running.count) }
     private var isTooLong: Bool { InputCheck.isTooLong(transcript) }
+    /// 한 줄 레이아웃에서 키보드로 쓰는 중 (입력창 높이를 지키려고 보조 줄을 접는다)
+    private var isTypingWithKeyboard: Bool { editorFocused && (mode == .text || isEditingTranscript) }
 
     /// 지금 글에 나온 단어장 항목
     private var entities: [TranscriptEntity] {
@@ -227,12 +229,17 @@ struct RecordScreen: View {
                 topBar
                 modePicker
                 offlineNotice
+                // 키보드가 올라오면 입력창이 먼저 자리를 갖는다 (일정 · 찾은 것은 쓰는 동안 접어 둔다)
                 transcriptCard
-                calendarStrip
-                detectedChips
+                    .layoutPriority(1)
+                if !isTypingWithKeyboard {
+                    calendarStrip
+                    detectedChips
+                }
                 if mode == .voice { recorderBar }
                 organizeButton
             }
+            .animation(.snappy, value: isTypingWithKeyboard)
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 12)
@@ -398,6 +405,7 @@ struct RecordScreen: View {
                     .font(LVFont.sans(16))
                     .lineSpacing(6)
                     .scrollContentBackground(.hidden)
+                    .frame(minHeight: 140)
                     .padding(8)
                     .background(Theme.background, in: .rect(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
