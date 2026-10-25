@@ -15,6 +15,7 @@ struct ShareEditorSheet: View {
     @State private var options = ShareOptions()
     @State private var artwork: UIImage?
     @State private var artworkLoaded = false
+    @State private var photos: [UIImage] = []
     @State private var rendered: UIImage?
     @State private var toast: String?
     @State private var isSaving = false
@@ -69,10 +70,11 @@ struct ShareEditorSheet: View {
         .task {
             await DayColor.fillIfNeeded(entry)
             artwork = await ShareCardRenderer.artwork(for: entry.song?.artworkURL)
+            photos = await ShareCardRenderer.dayPhotos(for: entry)
             artworkLoaded = true
             render()
             #if DEBUG
-            ShareCardRenderer.debugExport(entry: entry, artwork: artwork)
+            ShareCardRenderer.debugExport(entry: entry, artwork: artwork, photos: photos)
             #endif
         }
         .onChange(of: options) { render() }
@@ -80,7 +82,7 @@ struct ShareEditorSheet: View {
 
     private func render() {
         guard artworkLoaded else { return }
-        rendered = ShareCardRenderer.render(ShareCardContent.make(entry: entry, options: options, artwork: artwork), options: options)
+        rendered = ShareCardRenderer.render(ShareCardContent.make(entry: entry, options: options, artwork: artwork, photos: photos), options: options)
     }
 
     // MARK: - 미리보기
@@ -189,6 +191,9 @@ struct ShareEditorSheet: View {
             toggleChip("기분", "face.smiling", $options.showsMood)
             toggleChip("날씨", "cloud.sun", $options.showsWeather)
             toggleChip("음악", "music.note", $options.showsSong)
+            if !photos.isEmpty {
+                toggleChip("사진", "photo", $options.showsPhotos)
+            }
             if options.template == .c {
                 toggleChip("시간대", "clock", $options.showsSlots)
             }

@@ -396,7 +396,7 @@ struct RecordScreen: View {
             }
             if isEditingTranscript || mode == .text {
                 if mode == .text {
-                    Text("오늘 있었던 일을 편하게 적어주세요")
+                    Text(isAppending ? "더 기록할수록 하루가 풍부해져요. 생각난 것만 더 적어 주세요." : "오늘 있었던 일을 편하게 적어주세요")
                         .font(LVFont.sans(13))
                         .foregroundStyle(Theme.muted)
                 }

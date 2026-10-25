@@ -72,6 +72,8 @@ struct ShareOptions: Equatable {
     var showsSlots = true
     /// 사람 이름. 끄면 요약 · 블록 글의 이름을 ○○로 가린다
     var showsNames = false
+    /// 그날 사진 (블록에 붙은 사진 중 앞의 3장)
+    var showsPhotos = true
 }
 
 // MARK: - 카드에 넣을 값 (옵션 · 이름 가리기를 적용한 결과)
@@ -96,11 +98,13 @@ struct ShareCardContent {
     var artwork: UIImage?
     var dayColor: Color
     var people: [String] = []
+    /// 그날 사진 (미리 불러 둔 이미지, 최대 3장)
+    var photos: [UIImage] = []
     var slots: [SlotLine] = []
 
     static let mask = "○○"
 
-    static func make(entry: DayEntry, options: ShareOptions, artwork: UIImage?) -> ShareCardContent {
+    static func make(entry: DayEntry, options: ShareOptions, artwork: UIImage?, photos: [UIImage] = []) -> ShareCardContent {
         let names = entry.people.map(\.name)
         let clean: (String) -> String = { options.showsNames ? $0 : mask($0, names: names) }
         var content = ShareCardContent(
@@ -113,6 +117,7 @@ struct ShareCardContent {
             dayColor: DayColor.color(for: entry)
         )
         if options.showsNames { content.people = names }
+        if options.showsPhotos { content.photos = Array(photos.prefix(ShareCardRenderer.maxPhotos)) }
         if options.template == .c, options.showsSlots {
             content.slots = Slot.allCases.map { slot in
                 let blocks = entry.blocks(in: slot)
@@ -238,6 +243,10 @@ struct ShareCardView: View {
                     }
                 }
             }
+            if !content.photos.isEmpty {
+                // 자리가 모자라면 사진은 작게라도 남기고 음악 · 요약을 먼저 줄인다
+                photoRow(height: story ? [116, 96, 80][density] : [78, 64, 54][density])
+            }
         }
     }
 
@@ -274,6 +283,9 @@ struct ShareCardView: View {
                         songRow(song, side: compact ? 40 : 46, title: 14, padV: compact ? 8 : 10, padH: 16, compact: true)
                     }
                 }
+            }
+            if !content.photos.isEmpty, story || density < 2 {
+                photoRow(height: story ? [92, 72, 60][density] : [60, 50, 0][density])
             }
             if !content.slots.isEmpty {
                 if story { timeline(rowHeight: compact ? 24 : 28) } else { slotGrid(height: compact ? 68 : 80) }
@@ -340,6 +352,24 @@ struct ShareCardView: View {
     }
 
     // MARK: 부품
+
+    /// 그날 사진 한 줄: 흰 테두리 사진을 나란히 (1~3장)
+    private func photoRow(height: CGFloat) -> some View {
+        HStack(spacing: 8) {
+            ForEach(content.photos.indices, id: \.self) { i in
+                Image(uiImage: content.photos[i])
+                    .resizable()
+                    .scaledToFill()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: height)
+                    .clipShape(.rect(cornerRadius: 10))
+                    .padding(3)
+                    .background(Theme.card, in: .rect(cornerRadius: 13))
+                    .shadow(color: Theme.ink.opacity(0.10), radius: 6, y: 4)
+            }
+        }
+        .padding(.horizontal, 2)
+    }
 
     private func dateRow(size: CGFloat) -> some View {
         HStack(alignment: .firstTextBaseline) {
@@ -509,6 +539,35 @@ enum ShareCardRenderer {
         return renderer.uiImage
     }
 
+    static let maxPhotos = 3
+
+    /// 그날 사진을 미리 불러 둔다 (블록에 붙은 사진, 시간순 앞 3장). 사진첩에 없으면 저장된 썸네일로
+    static func dayPhotos(for entry: DayEntry) async -> [UIImage] {
+        var result: [UIImage] = []
+        for photo in entry.photos.sorted(by: { $0.takenAt < $1.takenAt }) {
+            if result.count >= maxPhotos { break }
+            if let image = await PhotoLibrary.image(for: photo.localIdentifier, side: 360) {
+                result.append(image)
+            } else if let data = photo.thumbnail, let image = UIImage(data: data) {
+                result.append(image)
+            }
+        }
+        #if DEBUG
+        // 시뮬레이터 확인용: 사진이 없으면 -LVFakeDayPhotos N장만큼 단색 자리 표시
+        let fake = UserDefaults.standard.integer(forKey: "LVFakeDayPhotos")
+        if result.isEmpty, fake > 0 {
+            let colors: [UIColor] = [UIColor(Theme.placeBg), UIColor(Theme.foodBg), UIColor(Theme.personBg)]
+            result = (0..<min(fake, maxPhotos)).map { i in
+                UIGraphicsImageRenderer(size: CGSize(width: 300, height: 300)).image { context in
+                    colors[i % colors.count].setFill()
+                    context.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
+                }
+            }
+        }
+        #endif
+        return result
+    }
+
     /// 앨범아트를 미리 받는다 (ImageRenderer는 AsyncImage를 기다리지 않는다). 못 받으면 nil → 자리 표시
     nonisolated static func artwork(for url: URL?) async -> UIImage? {
         guard let url, let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
@@ -518,7 +577,7 @@ enum ShareCardRenderer {
     #if DEBUG
     /// 시뮬레이터 확인용: -LVShareCard A|C|all (+ -LVShareSize story|feed) →
     /// /tmp/claude-501/share-out/에 기본 · 이름 보이기 · 음악 빼기 PNG를 쓴다
-    static func debugExport(entry: DayEntry, artwork: UIImage?) {
+    static func debugExport(entry: DayEntry, artwork: UIImage?, photos: [UIImage]) {
         guard let arg = UserDefaults.standard.string(forKey: "LVShareCard")?.lowercased() else { return }
         let templates = ShareTemplate.allCases.filter { arg == "all" || arg == $0.rawValue }
         let sizeArg = UserDefaults.standard.string(forKey: "LVShareSize")
@@ -533,7 +592,7 @@ enum ShareCardRenderer {
                 var noSong = base
                 noSong.showsSong = false
                 for (suffix, options) in [("", base), ("-names", names), ("-nosong", noSong)] {
-                    let content = ShareCardContent.make(entry: entry, options: options, artwork: artwork)
+                    let content = ShareCardContent.make(entry: entry, options: options, artwork: artwork, photos: photos)
                     guard let data = render(content, options: options)?.pngData() else { continue }
                     try? data.write(to: dir.appending(path: "\(template.rawValue.uppercased())-\(size.rawValue)\(suffix).png"))
                 }
