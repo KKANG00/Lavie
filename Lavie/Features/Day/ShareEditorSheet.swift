@@ -45,6 +45,14 @@ struct ShareEditorSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("닫기", systemImage: "xmark") { dismiss() }
                 }
+                // 아직 다듬는 중인 기능이라 베타로 표시
+                ToolbarItem(placement: .principal) {
+                    HStack(spacing: 6) {
+                        Text("하루 카드").font(LVFont.sans(16, .semibold))
+                        BetaBadge()
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             }
             .overlay(alignment: .top) {
                 if let toast {
@@ -229,5 +237,17 @@ struct ShareEditorSheet: View {
                 toast = "사진첩에 저장하지 못했어요"
             }
         }
+    }
+}
+
+/// 작은 "베타" 표시 (아직 다듬는 중인 기능)
+struct BetaBadge: View {
+    var body: some View {
+        Text("베타")
+            .font(LVFont.sans(10, .semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Theme.accent.opacity(0.12), in: .capsule)
     }
 }

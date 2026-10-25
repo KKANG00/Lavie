@@ -58,7 +58,7 @@ struct ShareCardTip: Tip {
     /// 기록한 날 3일 이상 또는 특별한 날 표시 (규칙은 AND라 앱에서 OR로 계산해 넣는다)
     @Parameter static var isEligible: Bool = false
 
-    var title: Text { Text("하루 카드") }
+    var title: Text { Text("하루 카드 (베타)") }
     var message: Text? { Text("하루를 카드로 만들어 공유해 보세요.") }
     var image: Image? { Image(systemName: "square.and.arrow.up") }
     var options: [any TipOption] { [Tip.MaxDisplayCount(1)] }
