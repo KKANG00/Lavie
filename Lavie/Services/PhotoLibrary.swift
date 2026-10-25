@@ -77,13 +77,14 @@ enum PhotoLibrary {
     private static let manager = PHCachingImageManager()
 
     /// 화면 표시용 이미지. 사진첩에 없으면 nil
-    static func image(for localIdentifier: String, side: CGFloat) async -> UIImage? {
+    /// exact: 요청한 크기 그대로 받는다 (공유 카드처럼 크게 그릴 때. 기본은 빠른 근사 크기)
+    static func image(for localIdentifier: String, side: CGFloat, exact: Bool = false) async -> UIImage? {
         guard let asset = PHAsset.fetchAssets(withLocalIdentifiers: [localIdentifier], options: nil).firstObject else {
             return nil
         }
         let options = PHImageRequestOptions()
         options.deliveryMode = .highQualityFormat
-        options.resizeMode = .fast
+        options.resizeMode = exact ? .exact : .fast
         options.isNetworkAccessAllowed = true
         let scale = UIScreen.main.scale
         let size = CGSize(width: side * scale, height: side * scale)

@@ -2,7 +2,7 @@
 //  ShareCardTests.swift
 //  LavieTests
 //
-//  공유 카드: 요약은 그대로 · A는 사진 3장까지 · C는 시간대별 사진만(글 없음) · 원문 빼기. 내용은 모두 지어낸 것
+//  하루 카드: 요약은 그대로 · 시간대별 사진만(글 없음, 사진 없는 시간대는 뺌) · 원문 빼기. 내용은 모두 지어낸 것
 //
 
 import Foundation
@@ -34,34 +34,27 @@ struct ShareCardTests {
 
     @Test func summaryKeepsNames() throws {
         let (_, day) = try makeDay()
-        let content = ShareCardContent.make(entry: day, options: ShareOptions(template: .a), artwork: nil)
+        let content = ShareCardContent.make(entry: day, options: ShareOptions(), artwork: nil)
         #expect(content.summary == "아침 산책, 저녁엔 하린과 국수.")
     }
 
-    @Test func templateCHasPhotosPerSlotOnly() throws {
+    @Test func slotsHaveOnlyPhotoSlots() throws {
         let (_, day) = try makeDay()
         let photos = [photo(.morning), photo(.dinner), photo(.dinner), photo(.dinner), photo(.dinner)]
-        let content = ShareCardContent.make(entry: day, options: ShareOptions(template: .c), artwork: nil, photos: photos)
-        #expect(content.slots.count == Slot.allCases.count)
-        #expect(content.slots.first { $0.slot == .morning }?.photos.count == 1)
-        #expect(content.slots.first { $0.slot == .dinner }?.photos.count == ShareCardRenderer.maxPhotosPerSlot)
-        #expect(content.slots.first { $0.slot == .lunch }?.photos.isEmpty == true)
-        #expect(content.photos.isEmpty, "C는 따로 사진 줄을 두지 않는다")
+        let content = ShareCardContent.make(entry: day, options: ShareOptions(), artwork: nil, photos: photos)
+        #expect(content.slots.map(\.slot) == [.morning, .dinner], "사진 없는 시간대는 뺀다")
+        #expect(content.slots.last?.photos.count == ShareCardRenderer.maxPhotosPerSlot)
     }
 
-    @Test func templateAPhotosAndToggles() throws {
+    @Test func togglesAndNoRawText() throws {
         let (_, day) = try makeDay()
         day.song = Song(title: "지어낸 노래", artist: nil, source: .user)
-        var options = ShareOptions(template: .a)
+        var options = ShareOptions()
         options.showsSong = false
-        let photos = (0..<5).map { _ in photo(.lunch) }
-        var content = ShareCardContent.make(entry: day, options: options, artwork: nil, photos: photos)
+        options.showsSlots = false
+        let content = ShareCardContent.make(entry: day, options: options, artwork: nil, photos: [photo(.lunch)])
         #expect(content.song == nil)
-        #expect(content.slots.isEmpty, "A에는 시간대가 없다")
-        #expect(content.photos.count == ShareCardRenderer.maxPhotos)
-        options.showsPhotos = false
-        content = ShareCardContent.make(entry: day, options: options, artwork: nil, photos: photos)
-        #expect(content.photos.isEmpty)
+        #expect(content.slots.isEmpty)
         // 원문은 어디에도 들어가지 않는다
         #expect(!(content.summary ?? "").contains("원문"))
     }

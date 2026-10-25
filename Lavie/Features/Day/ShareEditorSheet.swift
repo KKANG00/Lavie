@@ -25,7 +25,6 @@ struct ShareEditorSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     preview
-                    section("템플릿") { templatePicker }
                     section("크기") {
                         Picker("크기", selection: $options.size) {
                             ForEach(ShareSize.allCases) { Text($0.title).tag($0) }
@@ -125,43 +124,6 @@ struct ShareEditorSheet: View {
         }
     }
 
-    private var templatePicker: some View {
-        HStack(spacing: 10) {
-            ForEach(ShareTemplate.allCases) { template in
-                let selected = options.template == template
-                Button { options.template = template } label: {
-                    VStack(spacing: 8) {
-                        templateIcon(template)
-                        Text(template.title)
-                            .font(LVFont.sans(13, selected ? .semibold : .regular))
-                            .foregroundStyle(Theme.ink)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                    .background(Theme.card, in: .rect(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.ink : Theme.border, lineWidth: selected ? 1.5 : 1))
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-    }
-
-    /// 템플릿 작은 그림: A 카드 한 장, C 카드 + 다섯 줄
-    private func templateIcon(_ template: ShareTemplate) -> some View {
-        VStack(spacing: 3) {
-            RoundedRectangle(cornerRadius: 3).fill(Theme.border).frame(width: 30, height: template == .a ? 30 : 18)
-            if template == .c {
-                HStack(spacing: 2) {
-                    ForEach(Slot.allCases) { RoundedRectangle(cornerRadius: 1).fill($0.ink).frame(width: 4.8, height: 8) }
-                }
-            }
-        }
-        .frame(width: 40, height: 40)
-        .background(DayColor.color(for: entry), in: .rect(cornerRadius: 6))
-        .accessibilityHidden(true)
-    }
-
     private var backgroundPicker: some View {
         HStack(spacing: 10) {
             ForEach(ShareBackground.allCases) { background in
@@ -191,11 +153,8 @@ struct ShareEditorSheet: View {
             toggleChip("기분", "face.smiling", $options.showsMood)
             toggleChip("날씨", "cloud.sun", $options.showsWeather)
             toggleChip("음악", "music.note", $options.showsSong)
-            if !photos.isEmpty, options.template == .a {
-                toggleChip("사진", "photo", $options.showsPhotos)
-            }
-            if options.template == .c {
-                toggleChip("시간대", "clock", $options.showsSlots)
+            if !photos.isEmpty {
+                toggleChip("시간대 사진", "clock", $options.showsSlots)
             }
         }
     }
