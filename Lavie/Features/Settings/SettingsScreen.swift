@@ -20,6 +20,8 @@ struct SettingsScreen: View {
     @AppStorage("LVMockParser") private var mockParser = false
     /// 개발용: 하루 정리 횟수 상한을 적용하지 않는다 (OrganizeQuota)
     @AppStorage("LVQuotaOff") private var quotaOff = false
+    /// 개발용: 빈 하루 화면 비교 (EmptyDayView)
+    @AppStorage("LVEmptyStyle") private var emptyStyle = "D"
     #endif
     @Environment(\.openURL) private var openURL
     @AppStorage("weatherAutoFill") private var weatherAutoFill = true
@@ -118,6 +120,10 @@ struct SettingsScreen: View {
                         Text("입력 문제").tag("badInput")
                         Text("연결 끊김").tag("offline")
                         Text("상한 도달").tag("capped")
+                    }
+                    Picker("빈 하루 시안", selection: $emptyStyle) {
+                        Text("D · 지금").tag("D")
+                        Text("H · 다섯 칸").tag("H")
                     }
                     Toggle("정리 상한 끄기", isOn: $quotaOff)
                     LabeledContent("오늘 정리 횟수", value: "\(OrganizeQuota.shared.usedToday) / \(OrganizeQuota.dailyLimit)")
