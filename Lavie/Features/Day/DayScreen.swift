@@ -118,11 +118,9 @@ struct DayScreen: View {
     @State private var showTripSheet = false
     @State private var showSpecialSheet = false
     private let moreTip = MoreMenuTip()
-    /// "…" 버튼 팁: 여행 → 공유 카드 순서로
-    @State private var moreTips = TipGroup(.ordered) {
-        MoreMenuTip()
-        ShareCardTip()
-    }
+    private let shareTip = ShareCardTip()
+    /// 이날이 여행 같은 날인지 (TripHint). 그런 날에만 "…" 버튼에 여행 팁을 띄운다
+    @State private var looksLikeTrip = false
     @State private var showWipeConfirm = false
     @State private var showLayoutSheet = false
     @State private var showShareEditor = false
@@ -472,17 +470,10 @@ struct DayScreen: View {
                 }
                 .accessibilityLabel("더 보기")
                 // 넘김용 옆 날 쪽에서는 팁을 띄우지 않는다
-                .popoverTip(!hasContent || (isPaged && date != router.selectedDate) ? nil : moreTips.currentTip, arrowEdge: .bottom)
-                .onAppear {
+                .popoverTip(!hasContent || (isPaged && date != router.selectedDate) ? nil : moreMenuTip, arrowEdge: .bottom)
+                .task(id: entry?.updatedAt) {
                     guard hasContent else { return }
-                    MoreMenuTip.hasRecord = true
-                    updateShareTipEligibility()
-                }
-                .task {
-                    // 여행 팁이 닫히면 특별한 날 팁 차례
-                    for await status in moreTip.statusUpdates {
-                        if case .invalidated = status { SpecialDayTip.afterTripTip = true }
-                    }
+                    updateTipEligibility()
                 }
             }
         }
@@ -523,12 +514,20 @@ struct DayScreen: View {
         return entry?.orderedBlocks.first { $0.place?.needsConfirmation == true }?.id
     }
 
-    /// 공유 카드 팁: 기록한 날 3일 이상이거나 특별한 날을 표시했을 때
-    private func updateShareTipEligibility() {
+    /// "…" 버튼 팁: 여행 같은 날이고 아직 여행이 아니면 여행 팁, 아니면 공유 카드 팁 (각각 한 번만)
+    private var moreMenuTip: (any Tip)? {
+        if looksLikeTrip, trip == nil, moreTip.shouldDisplay { return moreTip }
+        return shareTip.shouldDisplay ? shareTip : nil
+    }
+
+    /// 팁 조건: 이날이 여행 같은지 · 기록한 날 수(특별한 날 팁 2일+, 공유 카드 팁 3일+ 또는 특별한 날)
+    private func updateTipEligibility() {
         // special은 Codable 값이라 #Predicate로 거를 수 없다(SQL로 못 바꿔 크래시) → 불러와서 거른다
         let entries = (try? modelContext.fetch(FetchDescriptor<DayEntry>())) ?? []
         let days = entries.filter { !$0.blocks.isEmpty }.count
+        SpecialDayTip.recordedDays = days
         ShareCardTip.isEligible = days >= 3 || entries.contains { $0.special != nil }
+        if let entry { looksLikeTrip = TripHint.looksLikeTrip(entry, others: entries) }
     }
 
     private var isCurrentEmptyDay: Bool {
