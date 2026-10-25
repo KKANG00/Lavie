@@ -2,10 +2,10 @@
 //  EmptyDayView.swift
 //  Lavie
 //
-//  기록이 없는 날 (디자인 "빈 하루 D 한 줄 질문"): 가운데 다섯 점 + 질문 하나, 아래엔 그날 사진 · 일정.
-//  질문은 DayQuestions에서 날짜로 고른다. 기록이 하나도 없으면(첫 실행) 고정된 환영 질문.
-//  사진 · 캘린더 권한은 여기서 먼저 묻지 않는다. 사진은 이미 허용돼 있을 때만, 캘린더만 허용 버튼을 둔다.
-//  비교용 시안 H(D 질문 + A 다섯 칸, 일정 · 사진이 시간대 칸에): 설정 › 개발용 › 빈 하루 시안 (-LVEmptyStyle H)
+//  기록이 없는 날 (디자인 "빈 하루 H"): 고정 질문 + 그날의 작은 질문, 아래엔 아침~밤 다섯 칸.
+//  칸마다 그 시간대에 찍은 사진 · 캘린더 일정을 미리 놓고, 아무것도 없으면 칸 질문을 보여 준다.
+//  작은 질문은 DayQuestions에서 날짜로 고른다 (기록이 쌓인 뒤 질문 목록).
+//  사진 · 캘린더 권한은 묻지 않은 상태면 아래에 허용 버튼을 둔다 (누를 때만 묻는다).
 //
 
 import SwiftData
@@ -17,40 +17,15 @@ struct EmptyDayView: View {
     @AppStorage("showCalendarReminders") private var showCalendarReminders = true
     @State private var calendar = CalendarReminders()
     @State private var photos: [PhotoRef] = []
+    @State private var photoAccess = PhotoLibrary.access
     @State private var isFirstRecord = false
     /// 블록이 있는 날 수 (질문 단계: 적으면 넓은 질문, 쌓이면 하루 전체 · 시간대 질문)
     @State private var recordedDays = 0
-    /// 페이지(스크롤 뷰) 높이. 질문을 가운데쯤, 일정을 아래쪽에 두려고 잰다
-    @State private var pageHeight: CGFloat = 0
-    /// 비교용: "D"(지금) / "H"(시안 H)
-    @AppStorage("LVEmptyStyle") private var style = "D"
-
     var body: some View {
-        if style == "H" { slotsLayout } else { questionLayout }
+        slotsLayout
     }
 
-    private var questionLayout: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Spacer(minLength: 28)
-            question
-            Spacer(minLength: 36)
-            VStack(alignment: .leading, spacing: 18) {
-                if !photos.isEmpty { photoStrip }
-                if showCalendarReminders { schedule }
-            }
-        }
-        // 날짜 머리 · 아래 여백만큼 빼서 한 화면에 맞춘다 (내용이 길면 그냥 스크롤)
-        .frame(maxWidth: .infinity, minHeight: max(0, pageHeight - 86), alignment: .topLeading)
-        .background {
-            Color.clear
-                .containerRelativeFrame(.vertical)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
-        }
-        .onAppear(perform: reload)
-        .onChange(of: date) { reload() }
-    }
-
-    // MARK: - 시안 H: 질문 한 줄 + 다섯 칸 (칸마다 작은 질문, 그 시간대 일정 · 사진)
+    // MARK: - 질문 + 다섯 칸
 
     private var slotsLayout: some View {
         let active = DayQuestions.group(for: date)
@@ -64,15 +39,19 @@ struct EmptyDayView: View {
                     }
                 }
                 .accessibilityHidden(true)
-                Text(isFirstRecord ? DayQuestions.welcome(isToday: date.isToday) : DayQuestions.question(for: date, recordedDays: recordedDays))
+                Text(DayQuestions.welcome(isToday: date.isToday))
                     .font(LVFont.sans(22, .bold))
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(isFirstRecord ? "생각나는 대로 적으면 아래 칸에 나눠 정리해 드려요." : "한 줄이어도 괜찮아요. 칸을 보며 떠올려 보세요.")
+                // 그날의 작은 질문(날마다 바뀜) + 칸을 보라는 안내
+                Text(isFirstRecord
+                     ? "생각나는 대로 적으면 아래 칸에 나눠 정리해 드려요."
+                     : DayQuestions.question(for: date, recordedDays: DayQuestions.starterUntilDays).replacingOccurrences(of: "\n", with: " ") + "\n아래 칸을 보며 떠올려 보세요.")
                     .font(LVFont.sans(14))
                     .foregroundStyle(Theme.ink2)
+                    .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 4)
@@ -84,7 +63,7 @@ struct EmptyDayView: View {
                 }
             }
 
-            if showCalendarReminders, calendar.access != .granted { schedule }
+            permissionChips
         }
         .padding(.bottom, 24)
         .onAppear(perform: reload)
@@ -165,82 +144,62 @@ struct EmptyDayView: View {
         .padding(.horizontal, 12)
     }
 
-    /// 그날 찍은 사진 (사진 권한이 이미 있을 때만, 없으면 줄째 숨김)
-    private var photoStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("\(date.isToday ? "오늘" : "이날") 찍은 사진 \(photos.count)장")
-                .font(LVFont.sans(13))
-                .foregroundStyle(Theme.muted)
-            ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    ForEach(photos, id: \.localIdentifier) { photo in
-                        PhotoThumb(photo: photo, size: 56)
-                    }
-                }
-            }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-        }
-    }
-
+    /// 묻지 않은 권한만: 허용하면 칸에 그 시간대 사진 · 일정이 놓인다. 거부했으면 설정 앱 안내 한 줄
     @ViewBuilder
-    private var schedule: some View {
-        switch calendar.access {
-        case .granted where !calendar.reminders.isEmpty:
+    private var permissionChips: some View {
+        let askPhotos = photoAccess == .notDetermined
+        let askCalendar = showCalendarReminders && calendar.access == .notDetermined
+        let deniedPhotos = photoAccess == .denied
+        let deniedCalendar = showCalendarReminders && calendar.access == .denied
+        if askPhotos || askCalendar || deniedPhotos || deniedCalendar {
             VStack(alignment: .leading, spacing: 8) {
-                scheduleLabel
-                FlowLayout(spacing: 6) {
-                    ForEach(calendar.reminders) { reminder in
-                        Text(reminder.insertText)
-                            .font(LVFont.sans(13))
-                            .foregroundStyle(Theme.ink2)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Theme.chip, in: .rect(cornerRadius: 8))
-                    }
-                }
-            }
-        case .notDetermined:
-            VStack(alignment: .leading, spacing: 8) {
-                scheduleLabel
-                Button {
-                    Task {
-                        await calendar.requestAccess()
-                        calendar.load(for: date)
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar")
-                        Text("캘린더 권한이 필요해요")
-                        Text("허용하기").fontWeight(.semibold).foregroundStyle(Theme.accent)
-                    }
-                    .font(LVFont.sans(13))
-                    .foregroundStyle(Theme.ink2)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(Theme.chip, in: .rect(cornerRadius: 8))
-                }
-            }
-        case .denied:
-            VStack(alignment: .leading, spacing: 8) {
-                scheduleLabel
-                Text("캘린더 권한이 필요해요. 설정 앱에서 허용할 수 있어요.")
+                Text("허용하면 \(date.isToday ? "오늘" : "이날") 사진 · 일정이 칸에 미리 놓여요")
                     .font(LVFont.sans(13))
                     .foregroundStyle(Theme.muted)
+                FlowLayout(spacing: 6) {
+                    if askPhotos {
+                        permissionButton("사진", systemImage: "photo") {
+                            photoAccess = await PhotoLibrary.requestAccess()
+                            reload()
+                        }
+                    }
+                    if askCalendar {
+                        permissionButton("캘린더", systemImage: "calendar") {
+                            await calendar.requestAccess()
+                            calendar.load(for: date)
+                        }
+                    }
+                }
+                if deniedPhotos || deniedCalendar {
+                    Text("\([deniedPhotos ? "사진" : nil, deniedCalendar ? "캘린더" : nil].compactMap { $0 }.joined(separator: " · ")) 권한은 설정 앱에서 허용할 수 있어요.")
+                        .font(LVFont.sans(12))
+                        .foregroundStyle(Theme.muted)
+                }
             }
-        default:
-            EmptyView()
+            .padding(.horizontal, 4)
         }
     }
 
-    private var scheduleLabel: some View {
-        Text(date.isToday ? "오늘 일정" : "이날 일정")
+    private func permissionButton(_ title: String, systemImage: String, action: @escaping () async -> Void) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: systemImage)
+                Text(title)
+                Text("허용하기").fontWeight(.semibold).foregroundStyle(Theme.accent)
+            }
             .font(LVFont.sans(13))
-            .foregroundStyle(Theme.muted)
+            .foregroundStyle(Theme.ink2)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 36)
+            .background(Theme.chip, in: .rect(cornerRadius: 8))
+        }
     }
 
     private func reload() {
-        photos = PhotoLibrary.access.canRead ? PhotoLibrary.dayPhotos(for: date) : []
+        photoAccess = PhotoLibrary.access
+        photos = photoAccess.canRead ? PhotoLibrary.dayPhotos(for: date) : []
         #if DEBUG
         // 시뮬레이터 확인용: -LVFakeDayPhotos N → 사진 권한 없이 자리 표시 사진 N장
         let fake = UserDefaults.standard.integer(forKey: "LVFakeDayPhotos")
