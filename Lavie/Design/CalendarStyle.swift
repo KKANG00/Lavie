@@ -12,9 +12,9 @@ enum CalendarStyle {
     static let tripBandKey = "calendarTripBandColor"
     static let todayBorderKey = "calendarTodayBorderColor"
 
-    /// 기본: 여행 띠는 하늘색, 오늘 테두리는 빨강
+    /// 기본: 여행 띠는 하늘색, 오늘 테두리는 분홍
     static let defaultTripBand = 0x8CC8EC
-    static let defaultTodayBorder = 0xD9483B
+    static let defaultTodayBorder = 0xE48FB1
 
     /// 설정에서 고를 수 있는 색
     static let choices: [(name: String, hex: Int)] = [
