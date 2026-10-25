@@ -70,24 +70,26 @@ struct ShareOptions: Equatable {
     var showsSong = true
     /// 시간대 (C만)
     var showsSlots = true
-    /// 사람 이름. 끄면 요약 · 블록 글의 이름을 ○○로 가린다
-    var showsNames = false
-    /// 그날 사진 (블록에 붙은 사진 중 앞의 3장)
+    /// 그날 사진 (A: 블록에 붙은 사진 중 앞의 3장)
     var showsPhotos = true
 }
 
-// MARK: - 카드에 넣을 값 (옵션 · 이름 가리기를 적용한 결과)
+// MARK: - 카드에 넣을 값 (옵션을 적용한 결과)
 
 struct ShareCardContent {
+    /// C: 시간대마다 그 시간대 사진 (글은 넣지 않는다)
     struct SlotLine: Identifiable {
         let slot: Slot
         let time: String?
-        /// 스토리: 그 시간대 블록을 이어 붙인 한 줄
-        let text: String?
-        /// 피드 칸: 첫 블록
-        let shortText: String?
+        let photos: [UIImage]
 
         var id: Slot { slot }
+    }
+
+    /// 미리 불러 둔 사진과 그 사진이 붙은 시간대
+    struct SlotPhoto {
+        let slot: Slot
+        let image: UIImage
     }
 
     var date: Date
@@ -97,47 +99,33 @@ struct ShareCardContent {
     var song: Song?
     var artwork: UIImage?
     var dayColor: Color
-    var people: [String] = []
-    /// 그날 사진 (미리 불러 둔 이미지, 최대 3장)
+    /// 그날 사진 (A, 최대 3장)
     var photos: [UIImage] = []
     var slots: [SlotLine] = []
 
-    static let mask = "○○"
-
-    static func make(entry: DayEntry, options: ShareOptions, artwork: UIImage?, photos: [UIImage] = []) -> ShareCardContent {
-        let names = entry.people.map(\.name)
-        let clean: (String) -> String = { options.showsNames ? $0 : mask($0, names: names) }
+    static func make(entry: DayEntry, options: ShareOptions, artwork: UIImage?, photos: [SlotPhoto] = []) -> ShareCardContent {
         var content = ShareCardContent(
             date: entry.date,
-            summary: entry.summary.map(clean),
+            summary: entry.summary,
             mood: options.showsMood ? entry.mood : nil,
             weather: options.showsWeather ? entry.weather : nil,
             song: options.showsSong ? entry.song : nil,
             artwork: options.showsSong ? artwork : nil,
             dayColor: DayColor.color(for: entry)
         )
-        if options.showsNames { content.people = names }
-        if options.showsPhotos { content.photos = Array(photos.prefix(ShareCardRenderer.maxPhotos)) }
+        if options.template == .a, options.showsPhotos {
+            content.photos = Array(photos.prefix(ShareCardRenderer.maxPhotos).map(\.image))
+        }
         if options.template == .c, options.showsSlots {
             content.slots = Slot.allCases.map { slot in
-                let blocks = entry.blocks(in: slot)
-                let texts = blocks.map { clean($0.text) }
-                return SlotLine(
+                SlotLine(
                     slot: slot,
-                    time: blocks.first?.timeText,
-                    text: texts.isEmpty ? nil : texts.joined(separator: ", "),
-                    shortText: texts.first
+                    time: entry.blocks(in: slot).first?.timeText,
+                    photos: Array(photos.filter { $0.slot == slot }.prefix(ShareCardRenderer.maxPhotosPerSlot).map(\.image))
                 )
             }
         }
         return content
-    }
-
-    /// 알려진 사람 이름을 ○○로. 긴 이름부터 바꿔 "민지영" 안의 "민지"가 먼저 걸리지 않게
-    nonisolated static func mask(_ text: String, names: [String]) -> String {
-        let targets = Set(names.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
-            .sorted { $0.count > $1.count }
-        return targets.reduce(text) { $0.replacingOccurrences(of: $1, with: mask) }
     }
 
     var moodLabel: String? {
@@ -188,7 +176,7 @@ struct ShareCardView: View {
         .padding(.horizontal, options.template == .c && !story ? 18 : 20)
         .frame(width: options.size.canvas.width, height: options.size.canvas.height, alignment: .top)
         .background(background)
-        .overlay(alignment: options.template == .a && story ? .bottom : .bottomTrailing) { watermark }
+        .overlay(alignment: .bottomTrailing) { watermark }
         .environment(\.colorScheme, .light)
     }
 
@@ -206,10 +194,9 @@ struct ShareCardView: View {
     }
 
     private var watermark: some View {
-        let a = options.template == .a
-        return LavieWatermark()
-            .padding(.trailing, a && story ? 0 : (a ? 22 : (story ? 22 : 20)))
-            .padding(.bottom, story ? (a ? 24 : 20) : (a ? 18 : 14))
+        LavieWatermark(height: 14)
+            .padding(.trailing, 22)
+            .padding(.bottom, story ? 20 : 14)
     }
 
     // MARK: A · 카드 그대로 들어 올리기
@@ -284,18 +271,15 @@ struct ShareCardView: View {
                     }
                 }
             }
-            if !content.photos.isEmpty, story || density < 2 {
-                photoRow(height: story ? [92, 72, 60][density] : [60, 50, 0][density])
-            }
             if !content.slots.isEmpty {
-                if story { timeline(rowHeight: compact ? 24 : 28) } else { slotGrid(height: compact ? 68 : 80) }
+                if story { timeline(rowHeight: [52, 42, 34][density]) } else { slotGrid(height: compact ? 78 : 92) }
             }
         }
     }
 
-    /// 스토리: 시각 · 점 · 시간대 · 한 줄
+    /// 스토리: 시각 · 점 · 시간대 · 그 시간대 사진 (사진이 없으면 —)
     private func timeline(rowHeight: CGFloat) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             ForEach(content.slots) { line in
                 HStack(spacing: 0) {
                     Text(line.time ?? "")
@@ -309,41 +293,56 @@ struct ShareCardView: View {
                         .font(LVFont.sans(12, .bold)).foregroundStyle(line.slot.ink)
                         .padding(.leading, 10)
                         .frame(width: 66, alignment: .leading)
-                    Text(line.text ?? "—")
-                        .font(LVFont.sans(13))
-                        .foregroundStyle(line.text == nil ? Theme.muted : Theme.ink)
-                        .lineLimit(1)
+                    if line.photos.isEmpty {
+                        Text("—").font(LVFont.sans(13)).foregroundStyle(Theme.muted)
+                    } else {
+                        HStack(spacing: 5) {
+                            ForEach(line.photos.indices, id: \.self) { i in
+                                Image(uiImage: line.photos[i])
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: rowHeight, height: rowHeight)
+                                    .clipShape(.rect(cornerRadius: 8))
+                                    .padding(2)
+                                    .background(Theme.card, in: .rect(cornerRadius: 10))
+                            }
+                        }
+                    }
                     Spacer(minLength: 0)
                 }
-                .frame(height: rowHeight)
+                .frame(height: rowHeight + 4)
             }
         }
         .background(alignment: .topLeading) {
             Rectangle()
                 .fill(Theme.border)
                 .frame(width: 2)
-                .padding(.vertical, rowHeight / 2)
+                .padding(.vertical, (rowHeight + 4) / 2)
                 .offset(x: 49)
         }
         .padding(.horizontal, 4)
         .padding(.top, 2)
     }
 
-    /// 피드: 다섯 칸 막대
+    /// 피드: 다섯 칸, 칸마다 그 시간대 첫 사진
     private func slotGrid(height: CGFloat) -> some View {
         HStack(spacing: 4) {
             ForEach(content.slots) { line in
-                VStack(alignment: .leading, spacing: 3) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(line.slot.shortTitle)
                         .font(LVFont.sans(11, .bold)).foregroundStyle(line.slot.ink)
-                    Text(line.shortText ?? "—")
-                        .font(LVFont.sans(11)).lineSpacing(2)
-                        .foregroundStyle(line.shortText == nil ? Theme.muted : Theme.ink)
-                        .lineLimit(3)
-                    Spacer(minLength: 0)
+                    if let photo = line.photos.first {
+                        // 칸 너비를 사진이 밀어내지 않게: 빈 틀 위에 채운다
+                        Color.clear
+                            .overlay { Image(uiImage: photo).resizable().scaledToFill() }
+                            .clipShape(.rect(cornerRadius: 7))
+                    } else {
+                        Text("—")
+                            .font(LVFont.sans(11)).foregroundStyle(Theme.muted)
+                        Spacer(minLength: 0)
+                    }
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 8)
+                .padding(6)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: height)
                 .background(line.slot.tint, in: .rect(cornerRadius: 10))
@@ -357,11 +356,9 @@ struct ShareCardView: View {
     private func photoRow(height: CGFloat) -> some View {
         HStack(spacing: 8) {
             ForEach(content.photos.indices, id: \.self) { i in
-                Image(uiImage: content.photos[i])
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity)
+                Color.clear
                     .frame(height: height)
+                    .overlay { Image(uiImage: content.photos[i]).resizable().scaledToFill() }
                     .clipShape(.rect(cornerRadius: 10))
                     .padding(3)
                     .background(Theme.card, in: .rect(cornerRadius: 13))
@@ -401,12 +398,6 @@ struct ShareCardView: View {
                 .foregroundStyle(Theme.ink)
                 .lineLimit(lines)
                 .fixedSize(horizontal: false, vertical: true)
-            if !content.people.isEmpty {
-                HStack(spacing: 6) {
-                    ForEach(content.people, id: \.self) { EntityChip(kind: .person, text: $0) }
-                }
-                .padding(.top, 2)
-            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, pad)
@@ -540,28 +531,33 @@ enum ShareCardRenderer {
     }
 
     static let maxPhotos = 3
+    static let maxPhotosPerSlot = 3
 
-    /// 그날 사진을 미리 불러 둔다 (블록에 붙은 사진, 시간순 앞 3장). 사진첩에 없으면 저장된 썸네일로
-    static func dayPhotos(for entry: DayEntry) async -> [UIImage] {
-        var result: [UIImage] = []
-        for photo in entry.photos.sorted(by: { $0.takenAt < $1.takenAt }) {
-            if result.count >= maxPhotos { break }
-            if let image = await PhotoLibrary.image(for: photo.localIdentifier, side: 360) {
-                result.append(image)
-            } else if let data = photo.thumbnail, let image = UIImage(data: data) {
-                result.append(image)
+    /// 그날 사진을 미리 불러 둔다 (블록에 붙은 사진, 시간대별 시간순 최대 3장씩). 사진첩에 없으면 저장된 썸네일로
+    static func dayPhotos(for entry: DayEntry) async -> [ShareCardContent.SlotPhoto] {
+        var result: [ShareCardContent.SlotPhoto] = []
+        for slot in Slot.allCases {
+            let refs = entry.blocks(in: slot).flatMap(\.photos).sorted { $0.takenAt < $1.takenAt }
+            var count = 0
+            for photo in refs where count < maxPhotosPerSlot {
+                if let image = await PhotoLibrary.image(for: photo.localIdentifier, side: 360) {
+                    result.append(.init(slot: slot, image: image)); count += 1
+                } else if let data = photo.thumbnail, let image = UIImage(data: data) {
+                    result.append(.init(slot: slot, image: image)); count += 1
+                }
             }
         }
         #if DEBUG
-        // 시뮬레이터 확인용: 사진이 없으면 -LVFakeDayPhotos N장만큼 단색 자리 표시
+        // 시뮬레이터 확인용: 사진이 없으면 -LVFakeDayPhotos N장만큼 단색 자리 표시 (아침부터 한 장씩)
         let fake = UserDefaults.standard.integer(forKey: "LVFakeDayPhotos")
         if result.isEmpty, fake > 0 {
-            let colors: [UIColor] = [UIColor(Theme.placeBg), UIColor(Theme.foodBg), UIColor(Theme.personBg)]
-            result = (0..<min(fake, maxPhotos)).map { i in
-                UIGraphicsImageRenderer(size: CGSize(width: 300, height: 300)).image { context in
+            let colors: [UIColor] = [UIColor(Theme.placeBg), UIColor(Theme.foodBg), UIColor(Theme.personBg), UIColor(Theme.musicBg)]
+            result = (0..<fake).map { i in
+                let image = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 300)).image { context in
                     colors[i % colors.count].setFill()
                     context.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
                 }
+                return .init(slot: Slot.allCases[i % Slot.allCases.count], image: image)
             }
         }
         #endif
@@ -576,8 +572,8 @@ enum ShareCardRenderer {
 
     #if DEBUG
     /// 시뮬레이터 확인용: -LVShareCard A|C|all (+ -LVShareSize story|feed) →
-    /// /tmp/claude-501/share-out/에 기본 · 이름 보이기 · 음악 빼기 PNG를 쓴다
-    static func debugExport(entry: DayEntry, artwork: UIImage?, photos: [UIImage]) {
+    /// /tmp/claude-501/share-out/에 기본 · 음악 빼기 PNG를 쓴다
+    static func debugExport(entry: DayEntry, artwork: UIImage?, photos: [ShareCardContent.SlotPhoto]) {
         guard let arg = UserDefaults.standard.string(forKey: "LVShareCard")?.lowercased() else { return }
         let templates = ShareTemplate.allCases.filter { arg == "all" || arg == $0.rawValue }
         let sizeArg = UserDefaults.standard.string(forKey: "LVShareSize")
@@ -587,11 +583,9 @@ enum ShareCardRenderer {
         for template in templates {
             for size in sizes {
                 let base = ShareOptions(template: template, size: size)
-                var names = base
-                names.showsNames = true
                 var noSong = base
                 noSong.showsSong = false
-                for (suffix, options) in [("", base), ("-names", names), ("-nosong", noSong)] {
+                for (suffix, options) in [("", base), ("-nosong", noSong)] {
                     let content = ShareCardContent.make(entry: entry, options: options, artwork: artwork, photos: photos)
                     guard let data = render(content, options: options)?.pngData() else { continue }
                     try? data.write(to: dir.appending(path: "\(template.rawValue.uppercased())-\(size.rawValue)\(suffix).png"))

@@ -15,7 +15,7 @@ struct ShareEditorSheet: View {
     @State private var options = ShareOptions()
     @State private var artwork: UIImage?
     @State private var artworkLoaded = false
-    @State private var photos: [UIImage] = []
+    @State private var photos: [ShareCardContent.SlotPhoto] = []
     @State private var rendered: UIImage?
     @State private var toast: String?
     @State private var isSaving = false
@@ -191,13 +191,12 @@ struct ShareEditorSheet: View {
             toggleChip("기분", "face.smiling", $options.showsMood)
             toggleChip("날씨", "cloud.sun", $options.showsWeather)
             toggleChip("음악", "music.note", $options.showsSong)
-            if !photos.isEmpty {
+            if !photos.isEmpty, options.template == .a {
                 toggleChip("사진", "photo", $options.showsPhotos)
             }
             if options.template == .c {
                 toggleChip("시간대", "clock", $options.showsSlots)
             }
-            toggleChip("사람 이름", "person", $options.showsNames)
         }
     }
 
