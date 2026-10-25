@@ -446,7 +446,7 @@ struct DayScreen: View {
                             }
                         }
                         Button("화면 꾸미기", systemImage: "slider.horizontal.3") { showLayoutSheet = true }
-                        Button("공유 카드 만들기", systemImage: "square.and.arrow.up") {
+                        Button("하루 카드 만들기", systemImage: "square.and.arrow.up") {
                             ShareCardTip().invalidate(reason: .actionPerformed)
                             showShareEditor = true
                         }

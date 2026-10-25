@@ -40,7 +40,7 @@ struct ShareEditorSheet: View {
             }
             .background(Theme.background)
             .safeAreaInset(edge: .bottom) { actions }
-            .navigationTitle("하루 공유하기")
+            .navigationTitle("하루 카드")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
