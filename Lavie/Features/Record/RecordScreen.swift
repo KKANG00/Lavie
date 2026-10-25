@@ -107,7 +107,7 @@ struct RecordScreen: View {
 
     /// 지금 글에 나온 단어장 항목
     private var entities: [TranscriptEntity] {
-        lexicon.filter { transcript.contains($0.text) }
+        EntityLexicon.entities(in: transcript, lexicon: lexicon)
     }
 
     var body: some View {

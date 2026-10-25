@@ -127,7 +127,7 @@ private struct OrganizingTextCard: View {
         }
         .task(id: text) {
             var colored = AttributedString(text)
-            EntityLexicon.highlight(&colored, entities: EntityLexicon.load(from: modelContext), baseColor: Theme.ink2)
+            EntityLexicon.highlight(&colored, entities: EntityLexicon.entities(in: text, lexicon: EntityLexicon.load(from: modelContext)), baseColor: Theme.ink2)
             highlighted = colored
         }
         .accessibilityElement(children: .combine)
