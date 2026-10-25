@@ -64,15 +64,15 @@ struct SettingsScreen: View {
                 Section {
                     PermissionRow(title: "마이크", icon: "mic", status: microphoneStatus)
                     PermissionRow(title: "사진", icon: "photo.on.rectangle", status: photoStatus)
-                    PermissionRow(title: "위치 (선택)", icon: "location", status: locationStatus)
-                    PermissionRow(title: "캘린더 (선택)", icon: "calendar", status: calendarStatus)
+                    PermissionRow(title: "위치", icon: "location", status: locationStatus)
+                    PermissionRow(title: "캘린더", icon: "calendar", status: calendarStatus)
                     Button("설정 앱에서 바꾸기") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                 } header: {
                     Text("권한")
                 } footer: {
-                    Text("사진 원본은 밖으로 보내지 않아요. 촬영 시각 · 대략적인 위치만 정리에 써요.")
+                    Text("모두 선택이에요. 허용하지 않아도 글로 기록하고 정리할 수 있어요. 사진 원본은 밖으로 보내지 않고, 촬영 시각 · 대략적인 위치만 정리에 써요.")
                 }
 
                 Section {
