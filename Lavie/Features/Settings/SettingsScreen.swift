@@ -8,7 +8,6 @@
 import AVFoundation
 import CoreLocation
 import Photos
-import Speech
 import SwiftData
 import SwiftUI
 
@@ -64,8 +63,6 @@ struct SettingsScreen: View {
 
                 Section {
                     PermissionRow(title: "마이크", icon: "mic", status: microphoneStatus)
-                    // 받아쓰기는 기기 안 인식(SpeechAnalyzer)이라 음성 인식 권한을 묻지 않는다. 옛 방식으로 대신할 때만 묻는다
-                    PermissionRow(title: "음성 인식", icon: "waveform", status: speechStatus, notAskedLabel: "필요 없음 · 기기 안에서 처리")
                     PermissionRow(title: "사진", icon: "photo.on.rectangle", status: photoStatus)
                     PermissionRow(title: "위치 (선택)", icon: "location", status: locationStatus)
                     PermissionRow(title: "캘린더 (선택)", icon: "calendar", status: calendarStatus)
@@ -194,14 +191,6 @@ struct SettingsScreen: View {
         }
     }
 
-    private var speechStatus: PermissionStatus {
-        switch SFSpeechRecognizer.authorizationStatus() {
-        case .authorized: .granted
-        case .denied, .restricted: .denied
-        default: .notDetermined
-        }
-    }
-
     private var photoStatus: PermissionStatus {
         switch PHPhotoLibrary.authorizationStatus(for: .readWrite) {
         case .authorized: .granted
@@ -254,12 +243,10 @@ private struct PermissionRow: View {
     let title: String
     let icon: String
     let status: PermissionStatus
-    /// 묻지 않은 게 정상인 권한은 "아직 묻지 않음" 대신 이 문구
-    var notAskedLabel: String?
 
     var body: some View {
         LabeledContent {
-            Text(status == .notDetermined ? notAskedLabel ?? status.label : status.label).foregroundStyle(status.color)
+            Text(status.label).foregroundStyle(status.color)
         } label: {
             Label(title, systemImage: icon)
         }

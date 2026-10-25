@@ -71,6 +71,18 @@ final class DayOrganizer {
         start(entry, text: text)
     }
 
+    /// 정리 못 한 글 버리기 (실패 · 연결 대기 · 횟수 대기 카드의 삭제). 정리 중이면 하지 않는다.
+    /// 버린 글은 원문 기록(inputs)에서도 뺀다: 뒤에서부터 정리 못 한 글에 들어 있는 것만
+    func discard(_ entry: DayEntry) {
+        guard let pending = entry.pendingInput, !isRunning(entry) else { return }
+        while let last = entry.inputs.last, pending.contains(last.text) {
+            entry.inputs.removeLast()
+        }
+        clearPending(entry)
+        forgetResume(entry)
+        entry.touch()
+    }
+
     /// 실패했거나 앱이 꺼져 멈춘 정리를 다시 시도한다
     func retry(_ entry: DayEntry) {
         guard let text = entry.pendingInput, !isRunning(entry) else { return }

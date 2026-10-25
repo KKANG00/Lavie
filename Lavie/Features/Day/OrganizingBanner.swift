@@ -101,6 +101,41 @@ private extension View {
     }
 }
 
+/// 정리 못 한 글 버리기: 카드 오른쪽 위 휴지통 → 확인 후 원문까지 지운다 (실패 · 연결 대기 · 횟수 대기)
+private struct DiscardButton: ViewModifier {
+    @Bindable var entry: DayEntry
+    var enabled: Bool
+    @State private var confirm = false
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topTrailing) {
+                if enabled {
+                    Button { confirm = true } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(Theme.muted)
+                            .frame(width: 44, height: 44)
+                    }
+                    .padding(2)
+                    .accessibilityLabel("쓴 글 지우기")
+                }
+            }
+            .alert("쓴 글을 지울까요?", isPresented: $confirm) {
+                Button("취소", role: .cancel) {}
+                Button("지우기", role: .destructive) { DayOrganizer.shared.discard(entry) }
+            } message: {
+                Text("정리하지 않고 이 글을 지워요. 되돌릴 수 없어요.")
+            }
+    }
+}
+
+private extension View {
+    func discardable(_ entry: DayEntry, enabled: Bool = true) -> some View {
+        modifier(DiscardButton(entry: entry, enabled: enabled))
+    }
+}
+
 /// 정리 실패 (디자인 FailA). 우리 쪽 문제면 다시 시도 · 다시 작성하기, 입력 문제면 다시 작성하기만
 private struct OrganizeFailureCard: View {
     @Bindable var entry: DayEntry
@@ -149,6 +184,7 @@ private struct OrganizeFailureCard: View {
             }
         }
         .statusCard(tone: tone)
+        .discardable(entry)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("정리 상태")
     }
@@ -251,6 +287,7 @@ private struct OfflineRecordCard: View {
             }
         }
         .statusCard(tone: Theme.noticeWait, padding: EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+        .discardable(entry, enabled: !reconnecting)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(entry.date.isToday ? "오늘 쓴 글" : "이날 쓴 글")
     }
@@ -308,6 +345,7 @@ private struct QuotaRecordCard: View {
                 .foregroundStyle(Theme.muted)
         }
         .statusCard(tone: Theme.noticeWarn)
+        .discardable(entry)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("정리 상태")
     }

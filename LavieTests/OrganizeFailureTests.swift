@@ -219,6 +219,32 @@ extension OrganizeConsentTests {
         }
     }
 
+    /// 실패 · 연결 대기 카드의 삭제: 정리 못 한 글과 그 원문을 지우고, 이미 정리된 원문은 남긴다
+    @Test func discardDropsPendingTextOnly() async throws {
+        try await withConsent(.accepted) {
+            let context = try makeContext()
+            let entry = DayEntry(date: Date.now.startOfDay.adding(days: -507))
+            context.insert(entry)
+            entry.inputs = [RawInput(createdAt: .now, kind: .text, text: "아침에 공원 산책")]
+
+            let organizer = DayOrganizer(network: network(online: true), makeParser: { CountingParser() }, usesPhotos: false)
+            organizer.organize(entry, text: "ㅋㅋㅋㅋ", kind: .text, audioDuration: nil)
+            #expect(entry.failure == .unreadable)
+            organizer.discard(entry)
+            #expect(entry.pendingInput == nil)
+            #expect(!entry.organizeFailed)
+            #expect(entry.inputs.map(\.text) == ["아침에 공원 산책"])
+
+            // 연결 대기도 지우면 다시 연결돼도 정리하지 않는다
+            let offline = DayOrganizer(network: network(online: false), makeParser: { CountingParser() }, usesPhotos: false)
+            offline.organize(entry, text: "점심은 국수", kind: .text, audioDuration: nil)
+            #expect(entry.awaitingConnection == true)
+            offline.discard(entry)
+            #expect(entry.pendingInput == nil && entry.awaitingConnection == nil)
+            #expect(entry.inputs.count == 1)
+        }
+    }
+
     /// 정리할 내용이 없는 글은 보내지 않고 입력 문제로 둔다 (오프라인이어도)
     @Test func meaninglessInputIsNotSent() async throws {
         try await withConsent(.accepted) {
