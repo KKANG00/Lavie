@@ -52,7 +52,7 @@ final class SpeechRecorder {
             phase = .failed("마이크 권한이 필요해요. 설정 앱에서 허용해 주세요.")
             return
         }
-        // 1) SpeechTranscriber · DictationTranscriber  2) 안 되면 기존 SFSpeechRecognizer(기기 내)
+        // 1) SpeechTranscriber · DictationTranscriber  2) 안 되면 기존 SFSpeechRecognizer(기기 내만, 서버 인식은 쓰지 않음)
         if await startAnalyzer() { return }
         await startLegacy()
     }
@@ -124,14 +124,16 @@ final class SpeechRecorder {
             phase = .failed("음성 인식 권한이 필요해요. 설정 앱에서 허용해 주세요.")
             return
         }
-        guard let recognizer = SFSpeechRecognizer(locale: Self.locale), recognizer.isAvailable else {
+        // 기기 안에서만 받아쓴다. 기기 내 인식을 못 하면 Apple 서버로 보내지 않고 글로 쓰기를 권한다
+        guard let recognizer = SFSpeechRecognizer(locale: Self.locale), recognizer.isAvailable,
+              recognizer.supportsOnDeviceRecognition else {
             phase = .failed("이 기기에서는 한국어 음성 인식을 쓸 수 없어요. 글로 쓰기를 이용해 주세요.")
             return
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
         request.addsPunctuation = true
-        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        request.requiresOnDeviceRecognition = true
         legacyRequest = request
         legacyFinished = false
 

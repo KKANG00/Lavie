@@ -124,7 +124,7 @@
 <h2 id="ondevice">4. 기기 안에서만 쓰는 정보</h2>
 <ul>
   <li><b>사진:</b> 사진첩을 기기 안에서 읽어 그날 사진을 시간대 칸에 붙입니다. 원본은 복사하거나 보내지 않고, 작은 썸네일만 기록과 함께 저장합니다(iCloud 동기화를 켜면 내 iCloud에도 저장).</li>
-  <li><b>받아쓰기:</b> 말한 내용은 기기 안의 음성 인식으로 글자로 바꾸며, 녹음은 저장하지 않습니다. 기기가 한국어 기기 내 인식을 지원하지 않는 드문 경우에는 iOS 음성 인식이 Apple 서버를 쓸 수 있습니다.</li>
+  <li><b>받아쓰기:</b> 말한 내용은 기기 안의 음성 인식으로 글자로 바꾸며, 녹음은 저장하지 않습니다. 음성이나 녹음을 서버로 보내지 않으며, 기기 안에서 한국어 인식을 할 수 없는 기기에서는 받아쓰기 대신 글로 쓰기를 안내합니다.</li>
   <li><b>캘린더:</b> 기록할 때 그날 일정을 기기 안에서 보여 줄 뿐 보내지 않습니다. 탭한 일정만 글에 들어갑니다.</li>
   <li><b>Face ID · Touch ID:</b> 앱 잠금에 iOS 인증을 쓰며, 생체 정보는 앱이 받지 않습니다.</li>
   <li><b>공유 카드:</b> 기기에서 만들고, 사용자가 공유하거나 사진첩에 저장할 때만 밖으로 나갑니다.</li>
@@ -181,7 +181,7 @@
     <li><b>Organizing with Claude, only with your consent.</b> When you organize a day, LaVie sends to Anthropic’s API: the text you just wrote, a one-line summary of each already-organized block (time slot, time, text, place name, food, names of people), the existing mood emoji and song, the date and summary tone, and photo capture times (30-minute groups) with approximate locations rounded to two decimals (about 1 km). Photos, thumbnails, audio and calendar events are never sent. Requests are authenticated with Apple App Attest (a per-install device key registered with Anthropic); no API key ships in the app. As of October 25, 2026, Anthropic states that it does not train on commercial API inputs/outputs by default and deletes API inputs/outputs within 30 days, with exceptions such as usage-policy violations. See <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training">training</a>, <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">retention</a> and <a href="https://www.anthropic.com/legal/privacy">Anthropic’s privacy policy</a>.</li>
     <li><b>Place search.</b> Place names are sent to our relay (Cloudflare Workers), which forwards only the query to Naver Local Search. The relay does not store or log queries; it counts requests per IP address per minute for rate limiting. If the relay is unavailable, Apple Maps search is used.</li>
     <li><b>Apple services.</b> WeatherKit receives a location and date to look up the day’s weather; MapKit receives place names and coordinates; Apple Music / iTunes Search receives song search text.</li>
-    <li><b>On device only.</b> Speech is transcribed on device and audio is never stored (on the rare device without on-device Korean recognition, iOS may use Apple’s servers). Photos are read locally and only small thumbnails are saved. Calendar events are read locally and never sent.</li>
+    <li><b>On device only.</b> Speech is transcribed on device and audio is never stored (audio is never sent to a server; devices that can’t recognize Korean on device are asked to type instead). Photos are read locally and only small thumbnails are saved. Calendar events are read locally and never sent.</li>
     <li><b>No tracking, ads or analytics SDKs.</b> We do not sell data or combine it with other companies’ data.</li>
     <li><b>Deleting data.</b> Delete a day with “기록 지우기” on the day screen, or delete blocks and trips individually. Deleting the app removes on-device data; remove iCloud data in iOS Settings › [your name] › iCloud › Manage Storage › LaVie.</li>
     <li><b>Children.</b> LaVie is not directed to children under 14.</li>
