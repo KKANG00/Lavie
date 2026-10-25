@@ -12,7 +12,7 @@ enum SummaryTone: String, CaseIterable, Identifiable {
     case plain, dayTitle, memo, friend, warm
 
     static let key = "summaryTone"
-    static let `default` = SummaryTone.plain
+    static let `default` = SummaryTone.dayTitle
 
     var id: String { rawValue }
 

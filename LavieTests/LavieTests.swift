@@ -274,9 +274,9 @@ struct SummaryToneTests {
         defaults.set("memo", forKey: SummaryTone.key)
         #expect(SummaryTone.current == .memo)
         defaults.set("없는값", forKey: SummaryTone.key)
-        #expect(SummaryTone.current == .plain)
+        #expect(SummaryTone.current == .default)
         defaults.removeObject(forKey: SummaryTone.key)
-        #expect(SummaryTone.current == .plain)
+        #expect(SummaryTone.current == .default)
     }
 
     @Test func namesAreUniqueAndFriendly() {
