@@ -102,6 +102,7 @@ struct SlowOrganizeTitleTests {
         #expect(OrganizingBanner.progressTitle(elapsed: 9.9) == "하루를 정리하고 있어요…")
         #expect(OrganizingBanner.progressTitle(elapsed: 10) == "오늘 하루가 알찼나 봐요. 꼼꼼히 정리하고 있어요.")
         #expect(OrganizingBanner.progressTitle(elapsed: 20) == "거의 다 됐어요. 조금만 기다려 주세요!")
+        #expect(OrganizingBanner.progressTitle(elapsed: 0, appending: true) == "기록을 추가하고 있어요…")
     }
 }
 

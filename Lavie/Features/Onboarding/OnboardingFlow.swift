@@ -329,39 +329,6 @@ private struct PageDots: View {
     }
 }
 
-/// 환영 그림: 하루를 잇는 점선 길 + 시간대 다섯 점 (시안 SVG viewBox 20 50 180 120)
-private struct DayRouteArt: View {
-    var body: some View {
-        Canvas { context, size in
-            let scale = min(size.width / 180, size.height / 120)
-            let dx = (size.width - 180 * scale) / 2 - 20 * scale
-            let dy = (size.height - 120 * scale) / 2 - 50 * scale
-            func p(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: x * scale + dx, y: y * scale + dy) }
-
-            var path = Path()
-            path.move(to: p(34, 96))
-            path.addCurve(to: p(62, 148), control1: p(44, 118), control2: p(52, 146))
-            path.addCurve(to: p(92, 98), control1: p(72, 150), control2: p(82, 112))
-            path.addCurve(to: p(108, 148), control1: p(94, 122), control2: p(96, 146))
-            path.addCurve(to: p(136, 124), control1: p(120, 150), control2: p(128, 132))
-            path.addCurve(to: p(170, 100), control1: p(154, 126), control2: p(174, 114))
-            path.addCurve(to: p(136, 112), control1: p(166, 86), control2: p(140, 90))
-            path.addCurve(to: p(186, 140), control1: p(132, 136), control2: p(152, 154))
-            context.stroke(path, with: .color(Theme.ink), style: StrokeStyle(
-                lineWidth: 3 * scale, lineCap: .round, lineJoin: .round, dash: [1.5 * scale, 7 * scale]
-            ))
-
-            let dots: [(Double, Double)] = [(34, 96), (62, 148), (108, 148), (92, 68), (186, 140)]
-            for (i, dot) in dots.enumerated() {
-                let r = 7 * scale
-                let c = p(dot.0, dot.1)
-                context.fill(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)), with: .color(Theme.dayDots[i]))
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// "자세히": 정리할 때 무엇을 어디로 보내는지
 private struct ConsentDetailSheet: View {
     @Environment(\.dismiss) private var dismiss

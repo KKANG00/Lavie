@@ -27,8 +27,12 @@ struct OrganizingBanner: View {
                 UnorganizedRecord(entry: entry, text: text)
             } else if running, organizer.isResumed(entry) {
                 OfflineRecordCard(entry: entry, text: text, reconnecting: true)
+            } else if running, entry.blocks.isEmpty {
+                // 처음 정리: vie 길의 점이 시간대 순서로 켜지고, 쓴 글에서 찾은 이름이 쌓인다 (디자인 정리 중 D)
+                OrganizingRouteCard(text: text, startedAt: organizer.startTime(of: entry))
             } else if running {
-                progress(text: text, startedAt: organizer.startTime(of: entry))
+                // 더 기록하기: 이미 있는 칸 위에 한 줄 카드만
+                progress(text: text, startedAt: organizer.startTime(of: entry), appending: true)
             } else if entry.awaitingQuota == true {
                 QuotaRecordCard(entry: entry, text: text)
             } else if entry.awaitingConnection == true {
@@ -39,13 +43,13 @@ struct OrganizingBanner: View {
         }
     }
 
-    private func progress(text: String, startedAt: Date?) -> some View {
+    private func progress(text: String, startedAt: Date?, appending: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 ProgressView()
                 // 시작 시각은 DayOrganizer에 있어서 배너가 다시 보여도 이어서 센다
                 TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let title = Self.progressTitle(elapsed: startedAt.map { context.date.timeIntervalSince($0) } ?? 0)
+                    let title = Self.progressTitle(elapsed: startedAt.map { context.date.timeIntervalSince($0) } ?? 0, appending: appending)
                     Text(title)
                         .font(LVFont.sans(14, .semibold))
                         .foregroundStyle(Theme.ink)
@@ -66,12 +70,85 @@ struct OrganizingBanner: View {
 
 extension OrganizingBanner {
     /// 정리 중 문구: 오래 걸리면 안심시키는 말로
-    static func progressTitle(elapsed: TimeInterval) -> String {
+    static func progressTitle(elapsed: TimeInterval, appending: Bool = false) -> String {
         switch elapsed {
         case 20...: "거의 다 됐어요. 조금만 기다려 주세요!"
         case 10...: "오늘 하루가 알찼나 봐요. 꼼꼼히 정리하고 있어요."
-        default: "하루를 정리하고 있어요…"
+        default: appending ? "기록을 추가하고 있어요…" : "하루를 정리하고 있어요…"
         }
+    }
+}
+
+/// 처음 정리하는 중 (디자인 정리 중 D 위쪽): vie 길 + 찾은 것. 아래 흐린 칸은 DayScreen이 깐다.
+/// 점은 기다리는 동안의 표시일 뿐 실제 진행이 아니다(결과는 한 번에 온다). 찾은 것은 기기 안 단어장(EntityLexicon)으로 바로 찾는다
+private struct OrganizingRouteCard: View {
+    let text: String
+    let startedAt: Date?
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var found: [TranscriptEntity] = []
+
+    /// 점 하나가 켜지는 간격(초). 다섯 점을 다 켜면 처음부터 다시
+    private static let dotStep: TimeInterval = 1.2
+    /// 찾은 것이 하나씩 나오는 간격(초)
+    private static let chipStep: TimeInterval = 0.8
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.4)) { context in
+            let elapsed = startedAt.map { context.date.timeIntervalSince($0) } ?? 0
+            VStack(spacing: 8) {
+                DayRouteArt(lit: reduceMotion ? nil : Int(elapsed / Self.dotStep) % (Theme.dayDots.count + 1))
+                    .frame(width: 168, height: 84)
+                    .animation(.easeOut(duration: 0.3), value: Int(elapsed / Self.dotStep))
+                let title = OrganizingBanner.progressTitle(elapsed: elapsed)
+                Text(title)
+                    .font(LVFont.sans(15, .bold))
+                    .foregroundStyle(Theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.opacity)
+                    .animation(.easeInOut, value: title)
+                if found.isEmpty {
+                    Text(text)
+                        .font(LVFont.sans(13))
+                        .foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                } else {
+                    Text("쓴 글에서 찾은 것")
+                        .font(LVFont.sans(12))
+                        .foregroundStyle(Theme.muted)
+                    let shown = reduceMotion ? found.count : min(found.count, 1 + Int(elapsed / Self.chipStep))
+                    FlowLayout(spacing: 6) {
+                        ForEach(found.prefix(shown), id: \.text) { entity in
+                            Text(entity.text)
+                                .font(LVFont.sans(13, .medium))
+                                .foregroundStyle(entity.foreground)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 4)
+                                .background(entity.background, in: .rect(cornerRadius: 8))
+                                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                        }
+                    }
+                    .animation(.snappy, value: shown)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 14)
+            .background(Theme.card, in: .rect(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.border))
+        }
+        .task(id: text) {
+            let lexicon = EntityLexicon.load(from: modelContext)
+            var matches = EntityLexicon.matches(in: AttributedString(text), entities: lexicon)
+            matches.sort { $0.0.lowerBound < $1.0.lowerBound }
+            var seen = Set<String>()
+            found = matches.map(\.1).filter { seen.insert($0.text).inserted }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("하루를 정리하고 있어요")
     }
 }
 
