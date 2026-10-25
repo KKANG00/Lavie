@@ -34,7 +34,8 @@ struct OrganizeDemoCard: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: Self.height)
+        // 움직임 줄이기(정적 한 장)는 내용만큼 늘려서 글이 말줄임으로 잘리지 않게 한다
+        .frame(height: reduceMotion ? nil : Self.height)
         .background(Theme.card, in: .rect(cornerRadius: 20))
         .clipShape(.rect(cornerRadius: 20))
         // 설명 카드와 구분되게 예시 영역을 강조색 테두리 + 옅은 그림자로 띄운다
@@ -44,7 +45,7 @@ struct OrganizeDemoCard: View {
             if playing { start = .now }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("정리 예시. 아침에 한강 러닝하고 점심은 친구 하늘이랑 국수, 오후엔 카페, 저녁은 집에서 카레, 밤엔 영화를 봤다는 글이 다섯 시간대로 나뉘고 하루요약이 채워져요.")
+        .accessibilityLabel("정리 예시. 아침엔 한강에서 러닝하고 점심은 하늘이랑 국수, 오후엔 카페에서 책, 저녁엔 집에서 카레, 밤엔 영화를 봤다는 글이 다섯 시간대로 나뉘고 하루요약이 채워져요.")
     }
 
     private func elapsed(at date: Date) -> Double {
@@ -162,6 +163,7 @@ private struct DemoFrame: View {
             Text(highlighted(count: DemoScript.length, caret: false))
                 .font(LVFont.sans(12.5))
                 .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
@@ -190,6 +192,7 @@ private struct DemoFrame: View {
                 Text(DemoScript.summary)
                     .font(LVFont.sans(13, .medium))
                     .foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -361,24 +364,24 @@ private enum DemoScript {
 
     /// 쓰는 도중 저절로 줄이 바뀌면 글이 다시 배치되며 깜박여서, 줄은 미리 나눠 둔다
     static let segments: [Segment] = [
-        .init(text: "아침에 "), .init(text: "한강", kind: .place), .init(text: " 러닝하고, 점심은 친구 "),
+        .init(text: "아침엔 "), .init(text: "한강", kind: .place), .init(text: "에서 러닝하고, 점심은 "),
         .init(text: "하늘", kind: .person), .init(text: "이랑 "), .init(text: "국수", kind: .food),
-        .init(text: ".\n오후엔 "), .init(text: "카페", kind: .place), .init(text: "에서 책 읽고, 저녁은 집에서 "),
-        .init(text: "카레", kind: .food), .init(text: ",\n밤엔 영화 봤어"),
+        .init(text: " 먹었어.\n오후엔 "), .init(text: "카페", kind: .place), .init(text: "에서 책 읽고, 저녁엔 집에서 "),
+        .init(text: "카레", kind: .food), .init(text: " 먹고\n밤엔 영화 보고 잤어."),
     ]
 
     static let length = segments.reduce(0) { $0 + $1.text.count }
 
     static let rows: [Row] = [
-        .init(slot: .morning, block: "한강 러닝"),
-        .init(slot: .lunch, block: "하늘이랑 국수"),
+        .init(slot: .morning, block: "한강에서 러닝"),
+        .init(slot: .lunch, block: "하늘이랑 국수 먹음"),
         .init(slot: .afternoon, block: "카페에서 책 읽기"),
-        .init(slot: .dinner, block: "집에서 카레"),
-        .init(slot: .night, block: "영화 감상"),
+        .init(slot: .dinner, block: "집에서 카레 먹음"),
+        .init(slot: .night, block: "영화 보고 잠"),
     ]
 
     /// 실제 정리 결과(기본 말투 "한 줄 제목처럼", 2026-10-25)에서 고른 문장
-    static let summary = "한강 러닝하고 하늘이랑 국수 먹고 책과 영화로 마무리한 여유로운 날"
+    static let summary = "러닝하고 국수 먹고 책 읽고 영화 보며 마무리한 차분한 날"
 }
 
 // MARK: - 이징 (스토리보드 값)

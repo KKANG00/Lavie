@@ -388,7 +388,7 @@ struct RecordScreen: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
                     .overlay(alignment: .topLeading) {
                         if transcript.isEmpty {
-                            Text("예: 아침엔 성수 카페, 점심은 제육볶음, 저녁엔 민지랑 을지로…")
+                            Text("예: 아침엔 성수 카페에서 커피 마시고, 점심은 제육볶음 먹었어. 저녁에는 유진이 만나서 을지로 가서…")
                                 .font(LVFont.sans(16))
                                 .foregroundStyle(Theme.muted.opacity(0.7))
                                 .padding(14)

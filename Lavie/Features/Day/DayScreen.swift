@@ -319,9 +319,18 @@ struct DayScreen: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center) {
-                Text(date.koString("M월 d일 EEEE"))
-                    .font(LVFont.sans(26, .bold))
-                    .foregroundStyle(Theme.ink)
+                // 좁은 페이지(Duo 펼침 왼쪽)에서는 "12" · "일" 사이가 아니라 요일 앞에서 줄을 바꾼다
+                ViewThatFits(in: .horizontal) {
+                    Text(date.koString("M월 d일 EEEE"))
+                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(date.koString("M월 d일"))
+                        Text(date.koString("EEEE"))
+                    }
+                    .lineLimit(1)
+                }
+                .font(LVFont.sans(26, .bold))
+                .foregroundStyle(Theme.ink)
                 Spacer()
                 if !date.isToday, isPaged {
                     Button("오늘") { router.selectedDate = Date.now.startOfDay }

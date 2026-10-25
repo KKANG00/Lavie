@@ -42,4 +42,17 @@ struct DayWipeTests {
         let blocks = try context.fetch(FetchDescriptor<Block>()).count
         #expect(blocks == SampleData.demoPatch.changes.count)
     }
+
+    @Test func deleteAllRemovesDaysBlocksAndTrips() throws {
+        let context = try makeContext()
+        SampleData.seed(into: context)
+        try context.save()
+        #expect(try !context.fetch(FetchDescriptor<DayEntry>()).isEmpty)
+        #expect(try !context.fetch(FetchDescriptor<Trip>()).isEmpty)
+
+        RecordWipe.deleteAll(in: context)
+        #expect(try context.fetch(FetchDescriptor<DayEntry>()).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<Block>()).isEmpty)
+        #expect(try context.fetch(FetchDescriptor<Trip>()).isEmpty)
+    }
 }
