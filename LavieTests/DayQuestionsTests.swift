@@ -71,8 +71,7 @@ struct DayQuestionsTests {
         #expect(!starters.contains(later))
     }
 
-    @Test func welcomeQuestion() {
-        #expect(DayQuestions.welcome(isToday: true).contains("오늘"))
-        #expect(DayQuestions.welcome(isToday: false).contains("이날"))
+    @Test func titleIsOneLine() {
+        #expect(!DayQuestions.title.contains("\n"))
     }
 }

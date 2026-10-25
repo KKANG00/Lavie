@@ -255,8 +255,8 @@ struct DayScreen: View {
         } else if entry?.pendingInput == nil {
             emptyDay
         } else if entry != nil {
-            // 정리 전 · 정리 중 · 실패 · 연결 기다림: 채워질 칸 모양을 흐리게
-            PendingSlotRows()
+            // 정리 전 · 정리 중 · 실패 · 연결 기다림: 채워질 칸 모양을 흐리게 (정리 중이면 차례로 깜박임)
+            PendingSlotRows(animating: entry.map { DayOrganizer.shared.isRunning($0) && !DayOrganizer.shared.isResumed($0) } ?? false)
         }
     }
 

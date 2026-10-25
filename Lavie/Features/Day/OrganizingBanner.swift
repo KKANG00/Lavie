@@ -31,8 +31,8 @@ struct OrganizingBanner: View {
             } else if running, organizer.isResumed(entry) {
                 OfflineRecordCard(entry: entry, text: text, reconnecting: true)
             } else if running, entry.blocks.isEmpty {
-                // 처음 정리: vie 길의 점이 시간대 순서로 켜지고, 쓴 글에서 찾은 이름이 쌓인다 (디자인 정리 중 D)
-                OrganizingRouteCard(text: text, startedAt: organizer.startTime(of: entry))
+                // 처음 정리: 진행 막대 + 쓴 글(아는 이름에 색), 아래 흐린 칸이 차례로 깜박인다 (디자인 정리 중 A)
+                OrganizingTextCard(text: text, startedAt: organizer.startTime(of: entry))
             } else if running {
                 // 더 기록하기: 이미 있는 칸 위에 한 줄 카드만
                 progress(text: text, startedAt: organizer.startTime(of: entry), appending: true)
@@ -82,76 +82,61 @@ extension OrganizingBanner {
     }
 }
 
-/// 처음 정리하는 중 (디자인 정리 중 D 위쪽): vie 길 + 찾은 것. 아래 흐린 칸은 DayScreen이 깐다.
-/// 점은 기다리는 동안의 표시일 뿐 실제 진행이 아니다(결과는 한 번에 온다). 찾은 것은 기기 안 단어장(EntityLexicon)으로 바로 찾는다
-private struct OrganizingRouteCard: View {
+/// 처음 정리하는 중 (디자인 정리 중 A 위쪽): 문구 + 진행 막대 + 쓴 글 두 줄. 아래 흐린 칸은 DayScreen이 깐다.
+/// 막대는 기다린 시간으로만 차오른다(실제 진행이 아니다, 결과는 한 번에 온다). 끝까지는 차지 않는다.
+/// 쓴 글의 색은 기기 안 단어장(EntityLexicon)으로 칠한다
+private struct OrganizingTextCard: View {
     let text: String
     let startedAt: Date?
     @Environment(\.modelContext) private var modelContext
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var found: [TranscriptEntity] = []
-
-    /// 점 하나가 켜지는 간격(초). 다섯 점을 다 켜면 처음부터 다시
-    private static let dotStep: TimeInterval = 1.2
-    /// 찾은 것이 하나씩 나오는 간격(초)
-    private static let chipStep: TimeInterval = 0.8
+    @State private var highlighted: AttributedString?
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 0.4)) { context in
+        TimelineView(.periodic(from: .now, by: 0.25)) { context in
             let elapsed = startedAt.map { context.date.timeIntervalSince($0) } ?? 0
-            VStack(spacing: 8) {
-                DayRouteArt(lit: reduceMotion ? nil : Int(elapsed / Self.dotStep) % (Theme.dayDots.count + 1))
-                    .frame(width: 168, height: 84)
-                    .animation(.easeOut(duration: 0.3), value: Int(elapsed / Self.dotStep))
+            VStack(alignment: .leading, spacing: 10) {
                 let title = OrganizingBanner.progressTitle(elapsed: elapsed)
                 Text(title)
                     .font(LVFont.sans(15, .bold))
                     .foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                     .contentTransition(.opacity)
                     .animation(.easeInOut, value: title)
-                if found.isEmpty {
-                    Text(text)
-                        .font(LVFont.sans(13))
-                        .foregroundStyle(Theme.muted)
-                        .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                } else {
-                    Text("전에도 기록한 것")
-                        .font(LVFont.sans(12))
-                        .foregroundStyle(Theme.muted)
-                    let shown = reduceMotion ? found.count : min(found.count, 1 + Int(elapsed / Self.chipStep))
-                    FlowLayout(spacing: 6) {
-                        ForEach(found.prefix(shown), id: \.text) { entity in
-                            Text(entity.text)
-                                .font(LVFont.sans(13, .medium))
-                                .foregroundStyle(entity.foreground)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 4)
-                                .background(entity.background, in: .rect(cornerRadius: 8))
-                                .transition(.scale(scale: 0.8).combined(with: .opacity))
+                GeometryReader { proxy in
+                    Capsule().fill(Theme.segment)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(LinearGradient(colors: Theme.dayDots, startPoint: .leading, endPoint: .trailing))
+                                .frame(width: proxy.size.width * Self.progress(elapsed))
+                                .animation(.linear(duration: 0.25), value: elapsed)
                         }
-                    }
-                    .animation(.snappy, value: shown)
                 }
+                .frame(height: 4)
+                .accessibilityHidden(true)
+                Text(highlighted ?? AttributedString(text))
+                    .font(LVFont.sans(13))
+                    .foregroundStyle(Theme.ink2)
+                    .lineSpacing(3)
+                    .lineLimit(2)
             }
-            .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 14)
-            .background(Theme.card, in: .rect(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Theme.border))
+            .padding(.vertical, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: .rect(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
         }
         .task(id: text) {
-            let lexicon = EntityLexicon.load(from: modelContext)
-            var matches = EntityLexicon.matches(in: AttributedString(text), entities: lexicon)
-            matches.sort { $0.0.lowerBound < $1.0.lowerBound }
-            var seen = Set<String>()
-            found = matches.map(\.1).filter { seen.insert($0.text).inserted }
+            var colored = AttributedString(text)
+            EntityLexicon.highlight(&colored, entities: EntityLexicon.load(from: modelContext), baseColor: Theme.ink2)
+            highlighted = colored
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("하루를 정리하고 있어요")
+    }
+
+    /// 기다린 시간 → 0…0.92. 처음엔 빠르게, 오래 걸리면 천천히 (보통 4초 안팎에 끝난다)
+    static func progress(_ elapsed: TimeInterval) -> CGFloat {
+        CGFloat(0.92 * (1 - exp(-max(0, elapsed) / 5)))
     }
 }
 
@@ -532,10 +517,24 @@ private struct UnorganizedRecord: View {
 /// 상태 카드 아래 (디자인 "흐린 뼈대"): 정리되면 채워질 시간대 섹션 모양을 흐리게, 아래로 갈수록 옅게.
 /// 불러오는 중처럼 보이지 않게 움직임 없이 둔다. 누를 곳은 없다
 struct PendingSlotRows: View {
+    /// 정리 중: 칸이 아침부터 차례로 깜박인다 (기다리는 표시일 뿐 실제 채우는 순서는 아니다)
+    var animating = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let opacities: [Double] = [0.6, 0.46, 0.34, 0.24, 0.16]
     private static let barWidths: [CGFloat] = [0.62, 0.44, 0.54, 0.48, 0.58]
+    private static let step: TimeInterval = 0.9
 
     var body: some View {
+        if animating, !reduceMotion {
+            TimelineView(.periodic(from: .now, by: Self.step)) { context in
+                rows(active: Int(context.date.timeIntervalSinceReferenceDate / Self.step) % Slot.allCases.count)
+            }
+        } else {
+            rows(active: nil)
+        }
+    }
+
+    private func rows(active: Int?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(Slot.allCases.enumerated()), id: \.element) { index, slot in
                 VStack(alignment: .leading, spacing: 6) {
@@ -557,10 +556,15 @@ struct PendingSlotRows: View {
                                     .padding(.leading, 14)
                             }
                         }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 10)
+                                .stroke(slot.ink.opacity(active == index ? 0.45 : 0), lineWidth: 2)
+                        }
                         .padding(7)
                         .background(slot.tint, in: .rect(cornerRadius: 14))
                 }
-                .opacity(Self.opacities[index])
+                .opacity(active == index ? 0.85 : Self.opacities[index])
+                .animation(.easeInOut(duration: 0.35), value: active)
             }
         }
         .padding(.top, 6)

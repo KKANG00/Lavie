@@ -2,7 +2,7 @@
 //  EmptyDayView.swift
 //  Lavie
 //
-//  기록이 없는 날 (디자인 "빈 하루 H"): 고정 질문 + 그날의 작은 질문, 아래엔 아침~밤 다섯 칸.
+//  기록이 없는 날 (디자인 "빈 하루 H"): 고정 제목 "어떤 하루였어요?" + 그날의 작은 질문, 아래엔 아침~밤 다섯 칸.
 //  칸마다 그 시간대에 찍은 사진 · 캘린더 일정을 미리 놓고, 아무것도 없으면 칸 질문을 보여 준다.
 //  작은 질문은 DayQuestions에서 날짜로 고른다 (기록이 쌓인 뒤 질문 목록).
 //  사진 · 캘린더 권한은 묻지 않은 상태면 아래에 허용 버튼을 둔다 (누를 때만 묻는다).
@@ -19,8 +19,7 @@ struct EmptyDayView: View {
     @State private var photos: [PhotoRef] = []
     @State private var photoAccess = PhotoLibrary.access
     @State private var isFirstRecord = false
-    /// 블록이 있는 날 수 (질문 단계: 적으면 넓은 질문, 쌓이면 하루 전체 · 시간대 질문)
-    @State private var recordedDays = 0
+
     var body: some View {
         slotsLayout
     }
@@ -39,7 +38,7 @@ struct EmptyDayView: View {
                     }
                 }
                 .accessibilityHidden(true)
-                Text(DayQuestions.welcome(isToday: date.isToday))
+                Text(DayQuestions.title)
                     .font(LVFont.sans(22, .bold))
                     .foregroundStyle(Theme.ink)
                     .lineSpacing(4)
@@ -115,35 +114,6 @@ struct EmptyDayView: View {
         )
     }
 
-    /// 다섯 점 + 질문 + 한 줄 안내
-    private var question: some View {
-        let active = DayQuestions.group(for: date)
-        return VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 5) {
-                ForEach(Array(Slot.allCases.enumerated()), id: \.element) { index, slot in
-                    Capsule()
-                        .fill(isFirstRecord || slot == active ? Theme.dayDots[index] : Theme.line)
-                        .frame(width: 18, height: 6)
-                }
-            }
-            .accessibilityHidden(true)
-            Text(isFirstRecord ? DayQuestions.welcome(isToday: date.isToday) : DayQuestions.question(for: date, recordedDays: recordedDays))
-                .font(LVFont.sans(26, .bold))
-                .foregroundStyle(Theme.ink)
-                .lineSpacing(6)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(isFirstRecord
-                 ? "생각나는 대로 적으면 아침부터 밤까지 다섯 칸에 나눠 정리해 드려요. 말로 해도 돼요."
-                 : "한 줄이어도 괜찮아요. 나머지는 생각나는 만큼만.")
-                .font(LVFont.sans(15))
-                .foregroundStyle(Theme.ink2)
-                .lineSpacing(5)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 12)
-    }
-
     /// 묻지 않은 권한만: 허용하면 칸에 그 시간대 사진 · 일정이 놓인다. 거부했으면 설정 앱 안내 한 줄
     @ViewBuilder
     private var permissionChips: some View {
@@ -211,7 +181,6 @@ struct EmptyDayView: View {
         #endif
         let entries = (try? modelContext.fetch(FetchDescriptor<DayEntry>())) ?? []
         isFirstRecord = entries.isEmpty
-        recordedDays = entries.filter { !$0.blocks.isEmpty }.count
         calendar.load(for: date)
     }
 }
