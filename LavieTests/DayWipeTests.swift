@@ -56,3 +56,25 @@ struct DayWipeTests {
         #expect(try context.fetch(FetchDescriptor<Trip>()).isEmpty)
     }
 }
+
+struct RecordDraftTests {
+    @Test func savesPerDayAndClears() throws {
+        let defaults = try #require(UserDefaults(suiteName: "RecordDraftTests"))
+        defaults.removePersistentDomain(forName: "RecordDraftTests")
+        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 20))!
+        let other = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 21))!
+
+        RecordDraft.save("공원 산책하고", for: day, defaults: defaults)
+        #expect(RecordDraft.load(for: day, defaults: defaults) == "공원 산책하고")
+        #expect(RecordDraft.load(for: day.addingTimeInterval(3600 * 20), defaults: defaults) == "공원 산책하고", "같은 날이면 시각과 상관없다")
+        #expect(RecordDraft.load(for: other, defaults: defaults) == nil)
+
+        // 빈 글로 저장하면 지운다
+        RecordDraft.save("  \n", for: day, defaults: defaults)
+        #expect(RecordDraft.load(for: day, defaults: defaults) == nil)
+
+        RecordDraft.save("국수 먹음", for: day, defaults: defaults)
+        RecordDraft.clear(for: day, defaults: defaults)
+        #expect(RecordDraft.load(for: day, defaults: defaults) == nil)
+    }
+}

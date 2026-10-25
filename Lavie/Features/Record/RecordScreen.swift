@@ -79,6 +79,10 @@ struct RecordScreen: View {
     /// 글로 쓰기 입력창 내용. 글자는 transcript와 같고, 하이라이트 색만 더해진다
     @State private var editorText = AttributedString()
     @State private var highlightTask: Task<Void, Never>?
+    /// 닫기를 눌렀는데 쓴 글이 있으면 임시저장할지 묻는다
+    @State private var confirmClose = false
+    /// 임시저장한 글로 채워 열었는지 (안내 한 줄)
+    @State private var restoredDraft = false
 
 
     init(date: Date, rewrite: Rewrite? = nil) {
@@ -108,6 +112,13 @@ struct RecordScreen: View {
         layout
         .environment(\.foldPosture, fold)
         .background(Theme.background)
+        .alert("쓰던 기록을 임시저장할까요?", isPresented: $confirmClose) {
+            Button("임시저장") { closeKeepingDraft() }
+            Button("저장 안 함", role: .destructive) { closeDiscardingDraft() }
+            Button("계속 쓰기", role: .cancel) {}
+        } message: {
+            Text("임시저장하면 이날 기록하기를 다시 열 때 이어서 쓸 수 있어요.")
+        }
         .onDisappear {
             timerTask?.cancel()
             Task { await recorder.stop() }
@@ -132,6 +143,10 @@ struct RecordScreen: View {
         }
         .task {
             if rewrite == .keepText, let pending = entry?.pendingInput { transcript = pending }
+            if rewrite == nil, transcript.isEmpty, let draft = RecordDraft.load(for: date) {
+                transcript = draft
+                restoredDraft = true
+            }
             #if DEBUG
             // 시뮬레이터 확인용: -LVRecordText "…" → 입력창을 채워 연다
             if transcript.isEmpty, let text = UserDefaults.standard.string(forKey: "LVRecordText") { transcript = text }
@@ -320,7 +335,7 @@ struct RecordScreen: View {
     private var topBar: some View {
         HStack {
             Button {
-                dismiss()
+                close()
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .medium))
@@ -447,6 +462,7 @@ struct RecordScreen: View {
     }
 
     private var transcriptLabel: String {
+        if restoredDraft { return "임시저장한 글" }
         if mode == .text { return "직접 쓰기" }
         if isRecording { return "받아쓰는 중" }
         return transcript.isEmpty ? "대기 중" : "받아쓴 내용"
@@ -652,6 +668,28 @@ struct RecordScreen: View {
         }
     }
 
+    /// 닫기: 쓴 글이 없으면 바로 닫고, 있으면 임시저장할지 묻는다
+    private func close() {
+        if transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            RecordDraft.clear(for: date)
+            dismiss()
+        } else {
+            confirmClose = true
+        }
+    }
+
+    private func closeKeepingDraft() {
+        timerTask?.cancel()
+        RecordDraft.save(transcript, for: date)
+        dismiss()
+    }
+
+    private func closeDiscardingDraft() {
+        timerTask?.cancel()
+        RecordDraft.clear(for: date)
+        dismiss()
+    }
+
     /// 원문만 저장하고 바로 닫는다. 정리는 DayOrganizer가 백그라운드에서 한다
     private func organize() {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -659,6 +697,7 @@ struct RecordScreen: View {
         let day = entry ?? DayEntry.findOrCreate(date, in: modelContext)
         let kind: InputKind = mode == .voice ? .voice : .text
         let duration = mode == .voice ? elapsed : nil
+        RecordDraft.clear(for: date)
         if rewrite != nil, day.pendingInput != nil {
             DayOrganizer.shared.rewrite(day, text: text, kind: kind, audioDuration: duration)
         } else {

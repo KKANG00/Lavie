@@ -5,7 +5,7 @@
 | 파일 | 위치 | 내용 | 잠긴 동안 접근 필요 |
 |---|---|---|---|
 | SwiftData 저장소 `default.store` (+ `-wal`, `-shm`, CloudKit 미러링 메타데이터) | Library/Application Support | 기록 전체, 썸네일 | **예**: CloudKit 무음 푸시로 잠긴 상태에서 앱이 깨어나 받아 오기 · 보내기를 한다 (`UIBackgroundModes: remote-notification`) |
-| UserDefaults plist | Library/Preferences | 설정, 동의 여부, 정리 횟수 | 예 (실행 시 바로 읽음) |
+| UserDefaults plist | Library/Preferences | 설정, 동의 여부, 정리 횟수, 기록하기 임시저장 글(날짜별, 이 기기에만) | 예 (실행 시 바로 읽음) |
 | URL 캐시 `Cache.db` | Library/Caches | 앨범아트 등 GET 응답 | 아니요 (캐시라 실패해도 됨) |
 | App Attest 키 · 토큰 | Keychain (`AfterFirstUnlockThisDeviceOnly`, 패키지 기본) | 인증 정보 | 예 |
 | 공유 카드 이미지 | 메모리만. 공유 시트 · 사진첩 저장은 시스템이 처리 | — | — |
