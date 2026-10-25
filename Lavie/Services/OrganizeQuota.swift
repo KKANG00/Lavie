@@ -2,7 +2,7 @@
 //  OrganizeQuota.swift
 //  Lavie
 //
-//  하루 정리 횟수 상한: 하루(기기 날짜) 3번 ("아침 · 점심 · 저녁"), 자정에 다시 센다.
+//  하루 정리 횟수 상한: 하루(기기 날짜) 5번, 자정에 다시 센다.
 //  정리 결과가 붙은 성공만 센다 (실패 · 입력 문제 · 연결 대기 · 동의 전 저장은 세지 않는다).
 //  다 쓰면 원문만 저장해 두고(DayEntry.awaitingQuota) 다음 날 실행 · 복귀 때 DayOrganizer가 정리한다.
 //  횟수는 iCloud 키값 저장소에 둬서 다시 설치해도 남고 같은 Apple 계정 기기끼리 합쳐진다.
@@ -92,7 +92,7 @@ final class OrganizeQuota {
     static let shared = OrganizeQuota.live()
 
     /// 하루 정리 상한
-    static let dailyLimit = 3
+    static let dailyLimit = 5
     /// 이 글자 수 이상인데 "하루 기록이 아님"으로 끝난 정리도 한 번으로 센다
     static let notADayCountsFrom = 200
 
