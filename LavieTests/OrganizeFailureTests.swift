@@ -314,3 +314,16 @@ private struct NotADayParser: DayParser {
         DayPatch(summary: "", changes: [], notADay: true)
     }
 }
+
+@MainActor
+struct RicherHintTests {
+    @Test func onlyWhenFewSlotsAndOncePerDay() throws {
+        let defaults = try #require(UserDefaults(suiteName: "RicherHintTests"))
+        defaults.removePersistentDomain(forName: "RicherHintTests")
+        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 10, day: 20, hour: 12))!
+        #expect(DayOrganizer.richerHint(filledSlots: 3, now: day, defaults: defaults) == nil)
+        #expect(DayOrganizer.richerHint(filledSlots: 2, now: day, defaults: defaults) == DayOrganizer.richerHintText)
+        #expect(DayOrganizer.richerHint(filledSlots: 1, now: day, defaults: defaults) == nil, "같은 날 두 번은 안 뜬다")
+        #expect(DayOrganizer.richerHint(filledSlots: 1, now: day.addingTimeInterval(86_400), defaults: defaults) != nil)
+    }
+}

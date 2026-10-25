@@ -209,6 +209,7 @@ final class DayOrganizer {
                 quota.recordSuccess()
                 if resumed.contains(entry.date) { toast = "연결돼서 하루를 정리했어요" }
                 else if resumedFromQuota.contains(entry.date) { toast = "미뤄 둔 기록을 정리했어요" }
+                else if let hint = Self.richerHint(filledSlots: Set(entry.blocks.map(\.slot)).count) { toast = hint }
                 if usesPhotos {
                     // 장소 좌표: 블록 사진 위치 → 지도 검색 후보. 정리 중 표시를 붙잡지 않게 따로 돈다
                     Task { await PlaceLocator.shared.fill([entry], dayPhotos: dayPhotos) }
@@ -230,6 +231,18 @@ final class DayOrganizer {
                 entry.touch()
             }
         }
+    }
+
+    static let richerHintText = "더 많이 들려주시면 하루 기록이 더 풍부해져요"
+    private static let richerHintKey = "richerHintDay"
+
+    /// 정리가 끝났는데 칸이 2개 이하로만 찼으면 하루 한 번만 살짝 권한다
+    static func richerHint(filledSlots: Int, now: Date = .now, defaults: UserDefaults = .standard) -> String? {
+        guard filledSlots <= 2 else { return nil }
+        let today = OrganizeUsage.dayKey(now)
+        guard defaults.string(forKey: richerHintKey) != today else { return nil }
+        defaults.set(today, forKey: richerHintKey)
+        return richerHintText
     }
 
     private func forgetResume(_ entry: DayEntry) {

@@ -110,6 +110,15 @@ struct RootView: View {
             }
         }
         .animation(.snappy, value: organizer.toast)
+        #if DEBUG
+        // 시뮬레이터 확인용: -LVWipeAfter N → N초 뒤 설정의 "모든 기록 지우기"와 같은 지우기 (기록이 보이는 상태에서)
+        .task {
+            let seconds = UserDefaults.standard.double(forKey: "LVWipeAfter")
+            guard seconds > 0 else { return }
+            try? await Task.sleep(for: .seconds(seconds))
+            RecordWipe.deleteAll(in: modelContext)
+        }
+        #endif
     }
 }
 
