@@ -42,7 +42,7 @@ struct SettingsScreen: View {
                 Section {
                     Toggle("하루 정리", isOn: Binding(get: { consent == .accepted }, set: setOrganize))
                 } footer: {
-                    Text("켜면 정리할 때만 글을 Anthropic의 Claude로 보내요. 라비 서버에는 저장하지 않고, Anthropic은 학습에 쓰지 않아요. 끄면 보내지 않고 그대로 저장해요.")
+                    Text("켜면 정리할 때만 글을 Anthropic의 Claude로 보내요. 학습에 쓰이지 않고, 라비는 따로 보관하지 않아요. 끄면 보내지 않고 그대로 저장해요. 켜기 전에 쓴 글은 그날 더 기록하거나 '이 글 정리하기'를 누를 때 정리돼요.")
                 }
 
                 Section {
@@ -164,11 +164,10 @@ struct SettingsScreen: View {
         }
     }
 
-    /// 켜면 정리하지 않고 쌓아 둔 글을 바로 정리한다
+    /// 켜도 쌓아 둔 글은 바로 정리하지 않는다. 다음 기록부터 정리하고, 지난 글은 하루 화면의 "이 글 정리하기"로
     private func setOrganize(_ on: Bool) {
         consent = on ? .accepted : .declined
         UserDefaults.standard.set(true, forKey: OrganizeConsent.promptAnsweredKey)
-        if on { DayOrganizer.shared.organizePending(in: modelContext) }
     }
 
     private func setLock(_ on: Bool) {

@@ -23,7 +23,10 @@ struct OrganizingBanner: View {
     var body: some View {
         if let text = entry.pendingInput {
             let running = organizer.isRunning(entry)
-            if !running, consent != .accepted {
+            // 정리를 꺼 둔 동안 쓴 글(실패 · 대기 표시 없음)은 켠 뒤에도 그대로 둔다. 정리는 다음 기록부터 · 원할 때 이 글만
+            let isRaw = entry.organizeFailure == nil && entry.organizeError == nil
+                && entry.awaitingConnection != true && entry.awaitingQuota != true
+            if !running, consent != .accepted || isRaw {
                 UnorganizedRecord(entry: entry, text: text)
             } else if running, organizer.isResumed(entry) {
                 OfflineRecordCard(entry: entry, text: text, reconnecting: true)
@@ -455,7 +458,19 @@ private struct UnorganizedRecord: View {
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Theme.border))
             .accessibilityElement(children: .combine)
 
-            if !promptAnswered {
+            if consent == .accepted {
+                Button {
+                    DayOrganizer.shared.retry(entry)
+                } label: {
+                    Label("이 글 정리하기", systemImage: "sparkles")
+                }
+                .font(LVFont.sans(14, .semibold))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                .background(Theme.card, in: .capsule)
+                .overlay(Capsule().stroke(Theme.border))
+            } else if !promptAnswered {
                 prompt
             }
         }
@@ -484,7 +499,7 @@ private struct UnorganizedRecord: View {
                 Button("동의하고 정리하기") {
                     promptAnswered = true
                     consent = .accepted
-                    DayOrganizer.shared.organizePending(in: modelContext)
+                    DayOrganizer.shared.retry(entry)
                 }
                 .font(LVFont.sans(15, .semibold))
                 .foregroundStyle(.white)

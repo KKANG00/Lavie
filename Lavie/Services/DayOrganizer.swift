@@ -89,13 +89,6 @@ final class DayOrganizer {
         run(entry, text: text)
     }
 
-    /// 동의한 직후: 정리하지 않고 쌓아 둔 날을 모두 정리한다
-    func organizePending(in context: ModelContext) {
-        let pending = (try? context.fetch(FetchDescriptor<DayEntry>(predicate: #Predicate { $0.pendingInput != nil }))) ?? []
-        // 오래 기다린 글부터. 오늘 횟수를 넘는 글은 run에서 다음 날로 미뤄진다
-        for entry in Self.oldestFirst(pending) { retry(entry) }
-    }
-
     /// 연결됐을 때 · 앱 실행 · 복귀: 오프라인 · 횟수 상한으로 미뤄 둔 날만 알아서 정리한다 (실패한 날은 건드리지 않는다).
     /// 오래 기다린 글부터, 오늘 남은 횟수까지만. 남은 글은 다시 기다린다
     func resumeWaiting(in context: ModelContext) {
