@@ -121,9 +121,13 @@ struct SettingsScreen: View {
                         Text("연결 끊김").tag("offline")
                         Text("상한 도달").tag("capped")
                     }
-                    Picker("빈 하루 시안", selection: $emptyStyle) {
-                        Text("D · 지금").tag("D")
-                        Text("H · 다섯 칸").tag("H")
+                    LabeledContent("빈 하루 시안 (기록 없는 날에만 보여요)") {
+                        Picker("빈 하루 시안", selection: $emptyStyle) {
+                            Text("D").tag("D")
+                            Text("H").tag("H")
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 110)
                     }
                     Toggle("정리 상한 끄기", isOn: $quotaOff)
                     LabeledContent("오늘 정리 횟수", value: "\(OrganizeQuota.shared.usedToday) / \(OrganizeQuota.dailyLimit)")
