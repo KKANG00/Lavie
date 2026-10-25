@@ -14,8 +14,17 @@ struct OnboardingFlow: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(OrganizeConsent.key) private var consent: OrganizeConsent = .notAsked
-    @State private var step = 0
+    @State private var step = Self.startStep
     @State private var showDetail = false
+
+    /// 개발용: -LVOnboardingStep 1 이면 정리 미리보기부터 (스크린샷 · 데모 확인용)
+    private static var startStep: Int {
+        #if DEBUG
+        UserDefaults.standard.integer(forKey: "LVOnboardingStep")
+        #else
+        0
+        #endif
+    }
 
     var body: some View {
         ZStack {

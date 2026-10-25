@@ -36,8 +36,10 @@ struct OrganizeDemoCard: View {
         .frame(maxWidth: .infinity)
         .frame(height: Self.height)
         .background(Theme.card, in: .rect(cornerRadius: 20))
-        .overlay(RoundedRectangle(cornerRadius: 20).stroke(Theme.border))
         .clipShape(.rect(cornerRadius: 20))
+        // 설명 카드와 구분되게 예시 영역을 강조색 테두리 + 옅은 그림자로 띄운다
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.accent.opacity(0.55), lineWidth: 1.5))
+        .shadow(color: Theme.accent.opacity(0.16), radius: 12, y: 4)
         .onChange(of: isPlaying) { _, playing in
             if playing { start = .now }
         }
