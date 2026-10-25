@@ -115,7 +115,7 @@ private struct OrganizingRouteCard: View {
                         .multilineTextAlignment(.center)
                         .lineLimit(2)
                 } else {
-                    Text("쓴 글에서 찾은 것")
+                    Text("전에도 기록한 것")
                         .font(LVFont.sans(12))
                         .foregroundStyle(Theme.muted)
                     let shown = reduceMotion ? found.count : min(found.count, 1 + Int(elapsed / Self.chipStep))

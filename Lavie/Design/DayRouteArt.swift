@@ -33,14 +33,17 @@ struct DayRouteArt: View {
             ))
 
             let dots: [(Double, Double)] = [(34, 96), (62, 148), (108, 148), (92, 68), (186, 140)]
+            // 켜지는 순서: 선을 따라 v 왼쪽 위 → v 아래 → i 위 점 → i 아래 → e 끝
+            let pathOrder = [0, 1, 3, 2, 4]
             for (i, dot) in dots.enumerated() {
                 let r = 7 * scale
                 let c = p(dot.0, dot.1)
                 let circle = Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
                 let count = lit ?? dots.count
-                if i < count {
+                let rank = pathOrder.firstIndex(of: i) ?? i
+                if rank < count {
                     context.fill(circle, with: .color(Theme.dayDots[i]))
-                } else if i == count {
+                } else if rank == count {
                     context.fill(circle, with: .color(Theme.dayDots[i].opacity(0.3)))
                     let ring = r + 4 * scale
                     context.stroke(Path(ellipseIn: CGRect(x: c.x - ring, y: c.y - ring, width: ring * 2, height: ring * 2)),

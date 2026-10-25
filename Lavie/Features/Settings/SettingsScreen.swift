@@ -42,7 +42,7 @@ struct SettingsScreen: View {
                 Section {
                     Toggle("하루 정리", isOn: Binding(get: { consent == .accepted }, set: setOrganize))
                 } footer: {
-                    Text("켜면 기록할 때 " + OrganizeDisclosure.sentence + " 끄면 아무것도 보내지 않고 글을 그대로 저장해요.")
+                    Text("켜면 정리할 때만 글을 Anthropic의 Claude로 보내요. 라비 서버에는 저장하지 않고, Anthropic은 학습에 쓰지 않아요. 끄면 보내지 않고 그대로 저장해요.")
                 }
 
                 Section {
