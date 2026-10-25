@@ -183,10 +183,7 @@ enum SampleData {
     }
 
     static func deleteAll(in context: ModelContext) {
-        try? context.delete(model: Block.self)
-        try? context.delete(model: DayEntry.self)
-        try? context.delete(model: Trip.self)
-        try? context.save()
+        RecordWipe.deleteAll(in: context)
     }
 
     /// 프리뷰용 메모리 컨테이너

@@ -2,7 +2,7 @@
 //  SettingsScreen.swift
 //  Lavie
 //
-//  하루 정리 동의 · 하루요약 말투 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · iCloud 동기화 · 개발용
+//  하루 정리 동의 · 하루요약 말투 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · iCloud 동기화 · 모든 기록 지우기 · 개발용
 //
 
 import AVFoundation
@@ -105,6 +105,7 @@ struct SettingsScreen: View {
                     #if DEBUG
                     Button("데이터 내보내기 (이후)") {}.disabled(true)
                     #endif
+                    Button("모든 기록 지우기", role: .destructive) { confirmReset = true }
                 } header: {
                     Text("데이터")
                 } footer: {
@@ -130,9 +131,8 @@ struct SettingsScreen: View {
                         SampleData.seed(into: modelContext)
                     }
                     .disabled(sync.isActive)
-                    Button("모든 데이터 지우기", role: .destructive) { confirmReset = true }
                     if sync.isActive {
-                        Text("iCloud 동기화 중에는 샘플을 넣을 수 없어요. 지우면 같은 Apple 계정의 다른 기기에서도 지워져요.")
+                        Text("iCloud 동기화 중에는 샘플을 넣을 수 없어요.")
                             .font(.footnote)
                             .foregroundStyle(Theme.record)
                     }
@@ -155,10 +155,13 @@ struct SettingsScreen: View {
             .alert("잠금을 켜지 못했어요", isPresented: .constant(lockError != nil), presenting: lockError) { _ in
                 Button("확인") { lockError = nil }
             } message: { Text($0) }
-            .confirmationDialog("하루 기록과 여행을 모두 지울까요?", isPresented: $confirmReset, titleVisibility: .visible) {
-                Button("모두 지우기", role: .destructive) { SampleData.deleteAll(in: modelContext) }
+            .alert("모든 기록을 지울까요?", isPresented: $confirmReset) {
+                Button("취소", role: .cancel) {}
+                Button("모두 지우기", role: .destructive) { RecordWipe.deleteAll(in: modelContext) }
             } message: {
-                if sync.isActive { Text("iCloud와 같은 Apple 계정의 다른 기기에서도 모두 지워져요.") }
+                Text(sync.isActive
+                     ? "하루 기록과 여행이 모두 지워지고 되돌릴 수 없어요. 같은 Apple 계정의 다른 기기와 iCloud에서도 지워져요."
+                     : "하루 기록과 여행이 모두 지워지고 되돌릴 수 없어요.")
             }
         }
     }
