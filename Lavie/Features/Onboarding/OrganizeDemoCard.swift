@@ -359,11 +359,12 @@ private enum DemoScript {
         let block: String
     }
 
+    /// 쓰는 도중 저절로 줄이 바뀌면 글이 다시 배치되며 깜박여서, 줄은 미리 나눠 둔다
     static let segments: [Segment] = [
         .init(text: "아침에 "), .init(text: "한강", kind: .place), .init(text: " 러닝하고, 점심은 친구 "),
         .init(text: "하늘", kind: .person), .init(text: "이랑 "), .init(text: "국수", kind: .food),
-        .init(text: ". 오후엔 "), .init(text: "카페", kind: .place), .init(text: "에서 책 읽고, 저녁은 집에서 "),
-        .init(text: "카레", kind: .food), .init(text: ", 밤엔 영화 봤어"),
+        .init(text: ".\n오후엔 "), .init(text: "카페", kind: .place), .init(text: "에서 책 읽고, 저녁은 집에서 "),
+        .init(text: "카레", kind: .food), .init(text: ",\n밤엔 영화 봤어"),
     ]
 
     static let length = segments.reduce(0) { $0 + $1.text.count }
