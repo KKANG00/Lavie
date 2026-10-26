@@ -25,6 +25,8 @@ struct DayTab: View {
                     Button("다음 날", systemImage: "chevron.right") {
                         router.selectedDate = router.selectedDate.adding(days: 1)
                     }
+                    // 지난 하루를 남기는 앱이라 오늘 다음 날로는 가지 않는다
+                    .disabled(router.selectedDate >= Date.now.startOfDay)
                     Button("설정", systemImage: "gearshape") { showSettings = true }
                 }
             }
@@ -41,7 +43,12 @@ private struct DayPager: View {
     @Environment(AppRouter.self) private var router
     @State private var position = ScrollPosition(idType: Date.self)
 
-    private var days: [Date] { (-1...1).map { router.selectedDate.adding(days: $0) } }
+    /// 그날 앞뒤 하루씩. 오늘 다음 날(앞날)은 만들지 않는다
+    private var days: [Date] {
+        let today = Date.now.startOfDay
+        return (-1...1).map { router.selectedDate.adding(days: $0) }.filter { $0 <= today }
+    }
+    private var selectedIndex: Int { days.firstIndex(of: router.selectedDate) ?? 0 }
 
     var body: some View {
         // paging은 스크롤 뷰 전체 폭 단위로 넘기므로, 쪽 폭도 가로 안전 영역까지 포함한 전체 폭으로 맞춘다.
@@ -74,18 +81,22 @@ private struct DayPager: View {
             if new == .idle { settle(on: page(at: context.geometry)) }
         }
         // 버튼(이전 · 다음 · 오늘)으로 날짜가 바뀌어도 가운데 쪽을 보여준다
-        .onChange(of: router.selectedDate, initial: true) { settle(on: 1) }
+        .onChange(of: router.selectedDate, initial: true) {
+            // 앞날로 들어오면(모아보기 · 날짜가 바뀐 뒤) 오늘로
+            if router.selectedDate > Date.now.startOfDay { router.selectedDate = Date.now.startOfDay }
+            settle(on: selectedIndex)
+        }
     }
 
-    /// 지금 보이는 쪽: 0 어제, 1 그날, 2 내일
+    /// 지금 보이는 쪽 번호 (days 안)
     private func page(at geometry: ScrollGeometry) -> Int {
-        let width = geometry.contentSize.width / 3
-        guard width > 0 else { return 1 }
+        let width = geometry.contentSize.width / CGFloat(max(days.count, 1))
+        guard width > 0 else { return selectedIndex }
         return Int(((geometry.contentOffset.x + geometry.contentInsets.leading) / width).rounded())
     }
 
     private func settle(on page: Int) {
-        let shift = min(max(page - 1, -1), 1)
+        let shift = min(max(page - selectedIndex, -1), 1)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -271,6 +282,8 @@ struct DayScreen: View {
                     .foregroundStyle(Theme.ink2)
                 Spacer()
                 dayStepButton("다음 날", systemImage: "chevron.right", days: 1)
+                    .disabled(date >= Date.now.startOfDay)
+                    .opacity(date >= Date.now.startOfDay ? 0.4 : 1)
             }
             .padding(.horizontal, 16)
             bottomBar

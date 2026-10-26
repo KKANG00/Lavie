@@ -203,6 +203,8 @@ private struct CollectCalendar: View {
                                         isSelected: selected == day
                                     )
                                 }
+                                // 앞날은 고를 수 없다 (지난 하루를 남기는 앱)
+                                .disabled(day > Date.now.startOfDay)
                                 .buttonStyle(.plain)
                             } else {
                                 Color.clear.frame(height: 54)
