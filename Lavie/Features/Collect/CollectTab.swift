@@ -142,7 +142,7 @@ struct CollectTab: View {
                         withAnimation(.snappy) { filter = item }
                     }
                     .font(LVFont.sans(13, filter == item ? .semibold : .regular))
-                    .foregroundStyle(filter == item ? .white : Theme.ink2)
+                    .foregroundStyle(filter == item ? Theme.onInk : Theme.ink2)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 32)
                     .background(filter == item ? Theme.ink : Theme.card, in: .capsule)

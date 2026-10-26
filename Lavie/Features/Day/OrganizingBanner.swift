@@ -285,7 +285,7 @@ private struct OrganizeFailureCard: View {
             Label(title, systemImage: systemImage)
                 .labelStyle(GapLabelStyle())
                 .font(LVFont.sans(15, .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onInk)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 44)
                 .background(Theme.ink, in: .capsule)
@@ -487,7 +487,7 @@ private struct UnorganizedRecord: View {
                     DayOrganizer.shared.retry(entry)
                 }
                 .font(LVFont.sans(15, .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.onInk)
                 .padding(.horizontal, 20)
                 .frame(minHeight: 44)
                 .background(Theme.ink, in: .capsule)

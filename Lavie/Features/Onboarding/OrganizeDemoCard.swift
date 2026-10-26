@@ -110,9 +110,9 @@ private struct DemoFrame: View {
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.border))
                 Text("하루 정리하기")
                     .font(LVFont.sans(14, .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.onInk)
                     .frame(maxWidth: .infinity, minHeight: 36)
-                    .background(typedCount == 0 ? Color(hex: 0xC9C7BF) : Theme.ink, in: .capsule)
+                    .background(typedCount == 0 ? Theme.line : Theme.ink, in: .capsule)
                     .scaleEffect(buttonScale)
             }
             .opacity(1 - inputOut)

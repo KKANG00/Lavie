@@ -129,7 +129,7 @@ private struct ToastView: View {
     var body: some View {
         Label(text, systemImage: "checkmark")
             .font(LVFont.sans(14, .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onInk)
             .padding(.horizontal, 16)
             .frame(height: 40)
             .background(Theme.ink, in: .capsule)

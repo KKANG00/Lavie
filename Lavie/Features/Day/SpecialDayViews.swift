@@ -89,7 +89,7 @@ struct SpecialSuggestionBanner: View {
                 } label: {
                     Text("특별한 날로 표시")
                         .font(LVFont.sans(14, .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onInk)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background(Theme.ink, in: .rect(cornerRadius: 12))
                 }
@@ -284,7 +284,7 @@ struct SpecialDaySheet: View {
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 9, weight: .heavy))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onInk)
                         .frame(width: 18, height: 18)
                         .background(Theme.ink, in: .circle)
                         .padding(8)

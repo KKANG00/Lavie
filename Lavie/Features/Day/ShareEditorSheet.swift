@@ -58,7 +58,7 @@ struct ShareEditorSheet: View {
                 if let toast {
                     Label(toast, systemImage: toast == "사진첩에 저장했어요" ? "checkmark" : "exclamationmark.circle")
                         .font(LVFont.sans(14, .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.onInk)
                         .padding(.horizontal, 16)
                         .frame(height: 40)
                         .background(Theme.ink, in: .capsule)
@@ -146,6 +146,8 @@ struct ShareEditorSheet: View {
                             }
                         }
                         .frame(width: 34, height: 34)
+                        // 카드는 늘 밝은 화면으로 그리므로 색 견본도 밝은 화면 색으로
+                        .environment(\.colorScheme, .light)
                         .padding(3)
                         .overlay(Circle().stroke(selected ? Theme.ink : .clear, lineWidth: 1.5))
                 }
@@ -174,7 +176,7 @@ struct ShareEditorSheet: View {
                     .font(.system(size: 11, weight: .semibold))
                 Text(title).font(LVFont.sans(13, .medium))
             }
-            .foregroundStyle(isOn.wrappedValue ? .white : Theme.ink2)
+            .foregroundStyle(isOn.wrappedValue ? Theme.onInk : Theme.ink2)
             .frame(maxWidth: .infinity, minHeight: 36)
             .background(isOn.wrappedValue ? Theme.ink : Theme.card, in: .capsule)
             .overlay(Capsule().stroke(isOn.wrappedValue ? .clear : Theme.border))

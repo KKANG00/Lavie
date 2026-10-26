@@ -16,37 +16,55 @@ extension Color {
             blue: Double(hex & 0xFF) / 255
         )
     }
+
+    /// 밝은 화면 · 어두운 화면 색 (시스템 화면 모드를 따른다)
+    init(light: UInt32, dark: UInt32) {
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(hex: dark) : UIColor(hex: light) })
+    }
+}
+
+extension UIColor {
+    convenience init(hex: UInt32) {
+        self.init(
+            red: CGFloat((hex >> 16) & 0xFF) / 255,
+            green: CGFloat((hex >> 8) & 0xFF) / 255,
+            blue: CGFloat(hex & 0xFF) / 255,
+            alpha: 1
+        )
+    }
 }
 
 enum Theme {
     // 바탕 · 글자
-    static let background = Color(hex: 0xFAFAF8)
-    static let card = Color.white
-    static let border = Color(hex: 0xE7E6E1)
-    static let ink = Color(hex: 0x1F1F1D)
-    static let ink2 = Color(hex: 0x4A4A45)
-    static let muted = Color(hex: 0x6B6B66)
-    static let chip = Color(hex: 0xF2F1EC)
-    static let segment = Color(hex: 0xEFEEEA)
-    static let accent = Color(hex: 0x2F6FAE)
-    static let record = Color(hex: 0xB4532A)
+    static let background = Color(light: 0xFAFAF8, dark: 0x121211)
+    static let card = Color(light: 0xFFFFFF, dark: 0x1D1D1B)
+    static let border = Color(light: 0xE7E6E1, dark: 0x302F2B)
+    static let ink = Color(light: 0x1F1F1D, dark: 0xF1F0EB)
+    /// 진한(ink) 바탕 위 글자: 밝은 화면은 흰색, 어두운 화면은 거의 검정
+    static let onInk = Color(light: 0xFFFFFF, dark: 0x1A1A18)
+    static let ink2 = Color(light: 0x4A4A45, dark: 0xC9C7BF)
+    static let muted = Color(light: 0x6B6B66, dark: 0x9C9A92)
+    static let chip = Color(light: 0xF2F1EC, dark: 0x282724)
+    static let segment = Color(light: 0xEFEEEA, dark: 0x2A2926)
+    static let accent = Color(light: 0x2F6FAE, dark: 0x79AEE3)
+    static let record = Color(light: 0xB4532A, dark: 0xE48A5E)
     /// 정리 상태 카드 색: 실패(우리 쪽) · 안내(입력 문제 · 오늘 정리 끝) · 연결 대기
-    static let noticeFail = Color(hex: 0xB4532A)
-    static let noticeWarn = Color(hex: 0x9A6A00)
-    static let noticeWait = Color(hex: 0x2A5D90)
+    static let noticeFail = Color(light: 0xB4532A, dark: 0xE48A5E)
+    static let noticeWarn = Color(light: 0x9A6A00, dark: 0xE2B53E)
+    static let noticeWait = Color(light: 0x2A5D90, dark: 0x79AEE3)
     /// 꺼진 스위치 · 쪽 표시 점
-    static let line = Color(hex: 0xD9D6CF)
+    static let line = Color(light: 0xD9D6CF, dark: 0x3C3B37)
 
     // 개체 하이라이트 (장소 · 음식 · 사람)
-    static let placeBg = Color(hex: 0xDCE8F5), placeFg = Color(hex: 0x1E4A75)
-    static let foodBg = Color(hex: 0xF6E6B4), foodFg = Color(hex: 0x5E4300)
-    static let personBg = Color(hex: 0xE2DCF2), personFg = Color(hex: 0x43357A)
-    static let musicBg = Color(hex: 0xF5DDE6), musicFg = Color(hex: 0x7A2E4A)
+    static let placeBg = Color(light: 0xDCE8F5, dark: 0x1E3348), placeFg = Color(light: 0x1E4A75, dark: 0xB4D2F0)
+    static let foodBg = Color(light: 0xF6E6B4, dark: 0x3E3214), foodFg = Color(light: 0x5E4300, dark: 0xF0D58A)
+    static let personBg = Color(light: 0xE2DCF2, dark: 0x2E2747), personFg = Color(light: 0x43357A, dark: 0xCFC3F2)
+    static let musicBg = Color(light: 0xF5DDE6, dark: 0x45222F), musicFg = Color(light: 0x7A2E4A, dark: 0xF2B9CC)
 
     /// 여행 · 여행 Day 구분 색
     static let tripColors: [Color] = [
-        Color(hex: 0x2F6FAE), Color(hex: 0xB4532A), Color(hex: 0x2E7D4F),
-        Color(hex: 0x54448F), Color(hex: 0xC08A00),
+        Color(light: 0x2F6FAE, dark: 0x79AEE3), Color(light: 0xB4532A, dark: 0xE48A5E), Color(light: 0x2E7D4F, dark: 0x6FC291),
+        Color(light: 0x54448F, dark: 0xA898E0), Color(light: 0xC08A00, dark: 0xE2B53E),
     ]
 
     static func tripColor(_ trip: Trip) -> Color {
@@ -59,7 +77,7 @@ enum Theme {
 
     /// 아침 → 밤 다섯 점 (온보딩 그림 · 정리해 볼까요? 카드)
     static let dayDots: [Color] = [
-        Slot.morning.ink, Color(hex: 0xC08A00), Color(hex: 0x2E7D4F), record, Slot.night.ink,
+        Slot.morning.ink, Color(light: 0xC08A00, dark: 0xE2B53E), Color(light: 0x2E7D4F, dark: 0x6FC291), record, Slot.night.ink,
     ]
 
     static let radius: CGFloat = 14
@@ -69,22 +87,22 @@ extension Slot {
     /// 시간대 파스텔 바탕
     var tint: Color {
         switch self {
-        case .morning: Color(hex: 0xEEF4FA)
-        case .lunch: Color(hex: 0xFBF3DB)
-        case .afternoon: Color(hex: 0xEDF5EF)
-        case .dinner: Color(hex: 0xFCEFE8)
-        case .night: Color(hex: 0xF1EEF8)
+        case .morning: Color(light: 0xEEF4FA, dark: 0x18222D)
+        case .lunch: Color(light: 0xFBF3DB, dark: 0x2A2415)
+        case .afternoon: Color(light: 0xEDF5EF, dark: 0x17261C)
+        case .dinner: Color(light: 0xFCEFE8, dark: 0x2D1E17)
+        case .night: Color(light: 0xF1EEF8, dark: 0x221D2D)
         }
     }
 
     /// 시간대 진한 글자/점 색
     var ink: Color {
         switch self {
-        case .morning: Color(hex: 0x2A5D90)
-        case .lunch: Color(hex: 0x7A5600)
-        case .afternoon: Color(hex: 0x2B6B45)
-        case .dinner: Color(hex: 0x9A4520)
-        case .night: Color(hex: 0x54448F)
+        case .morning: Color(light: 0x2A5D90, dark: 0x86B6E6)
+        case .lunch: Color(light: 0x7A5600, dark: 0xE2B954)
+        case .afternoon: Color(light: 0x2B6B45, dark: 0x7CC79A)
+        case .dinner: Color(light: 0x9A4520, dark: 0xEC9874)
+        case .night: Color(light: 0x54448F, dark: 0xB3A5EA)
         }
     }
 }

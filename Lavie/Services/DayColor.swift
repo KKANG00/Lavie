@@ -33,7 +33,7 @@ enum DayColor {
     }
 
     static func color(for entry: DayEntry?) -> Color {
-        Color(hexString: hex(for: entry))
+        Color(dayHex: hex(for: entry))
     }
 
     /// 노래가 있는데 앨범아트 · 그날의 색이 아직 없으면 채운다 (하루 보기 · 모아보기 공통)
@@ -106,5 +106,17 @@ extension Color {
     init(hexString: String) {
         let value = UInt32(hexString.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0xEFEEEA
         self.init(hex: value)
+    }
+
+    /// 그날의 색: 밝은 화면은 파스텔 그대로, 어두운 화면은 어두운 바탕에 파스텔을 옅게 섞은 색 (글자 대비 유지)
+    init(dayHex: String) {
+        let value = UInt32(dayHex.trimmingCharacters(in: CharacterSet(charactersIn: "#")), radix: 16) ?? 0xEFEEEA
+        self.init(uiColor: UIColor { traits in
+            guard traits.userInterfaceStyle == .dark else { return UIColor(hex: value) }
+            let base: (CGFloat, CGFloat, CGFloat) = (0x1D / 255, 0x1D / 255, 0x1B / 255)
+            let mix: CGFloat = 0.22
+            func channel(_ shift: UInt32, _ b: CGFloat) -> CGFloat { b * (1 - mix) + CGFloat((value >> shift) & 0xFF) / 255 * mix }
+            return UIColor(red: channel(16, base.0), green: channel(8, base.1), blue: channel(0, base.2), alpha: 1)
+        })
     }
 }

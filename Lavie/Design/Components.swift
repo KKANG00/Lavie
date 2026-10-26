@@ -145,7 +145,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(LVFont.sans(16, .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(Theme.onInk)
             .frame(maxWidth: .infinity, minHeight: 54)
             .background(background.opacity(configuration.isPressed ? 0.8 : 1), in: .capsule)
     }

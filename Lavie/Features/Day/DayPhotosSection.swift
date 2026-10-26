@@ -60,7 +60,7 @@ struct DayPhotosSection: View {
                                             if isAttached {
                                                 Image(systemName: "checkmark.circle.fill")
                                                     .font(.system(size: 18))
-                                                    .foregroundStyle(.white, Theme.ink)
+                                                    .foregroundStyle(Theme.onInk, Theme.ink)
                                                     .padding(4)
                                             }
                                         }
@@ -149,7 +149,7 @@ struct BlockPhotoPicker: View {
                                     } label: {
                                         Image(systemName: "xmark.circle.fill")
                                             .font(.system(size: 20))
-                                            .foregroundStyle(.white, Theme.ink.opacity(0.8))
+                                            .foregroundStyle(Theme.onInk, Theme.ink.opacity(0.8))
                                             .padding(2)
                                     }
                                     .accessibilityLabel("사진 빼기")
@@ -180,7 +180,7 @@ struct BlockPhotoPicker: View {
                                     if selected {
                                         Image(systemName: "checkmark.circle.fill")
                                             .font(.system(size: 22))
-                                            .foregroundStyle(.white, Theme.ink)
+                                            .foregroundStyle(Theme.onInk, Theme.ink)
                                     }
                                 }
                         }
