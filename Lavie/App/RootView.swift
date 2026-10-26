@@ -96,7 +96,11 @@ struct RootView: View {
             if online { organizer.resumeWaiting(in: modelContext) }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
-            if phase == .active { organizer.resumeWaiting(in: modelContext) }
+            if phase == .active {
+                organizer.resumeWaiting(in: modelContext)
+                // 기록한 날은 그날 알림을 빼고 앞으로 7일치를 다시 건다
+                Task { await DailyReminder.reschedule(in: modelContext) }
+            }
         }
         .overlay(alignment: .top) {
             if let toast = organizer.toast {

@@ -2,7 +2,7 @@
 //  SettingsScreen.swift
 //  Lavie
 //
-//  하루 정리 동의 · 하루요약 말투 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · iCloud 동기화 · 모든 기록 지우기 · 개발용
+//  하루 정리 동의 · 하루요약 말투 · 매일 기록 알림 · 앱 잠금 · 권한 상태 · 날씨 자동 채우기 · iCloud 동기화 · 모든 기록 지우기 · 처리방침 · 의견 보내기 · 개발용
 //
 
 import AVFoundation
@@ -34,6 +34,9 @@ struct SettingsScreen: View {
     @State private var lockOn = AppLock.shared.isEnabled
     @State private var lockError: String?
     @AppStorage(CloudSync.settingKey) private var iCloudOn = true
+    @AppStorage(DailyReminder.enabledKey) private var reminderOn = false
+    @AppStorage(DailyReminder.minutesKey) private var reminderMinutes = DailyReminder.defaultMinutes
+    @State private var reminderDenied = false
     private var sync: CloudSync { .shared }
 
     var body: some View {
@@ -53,6 +56,17 @@ struct SettingsScreen: View {
                     }
                 } footer: {
                     Text("다음 정리부터 이 말투로 요약해요. 이미 있는 요약은 그대로예요.")
+                }
+
+                Section {
+                    Toggle("매일 기록 알림", isOn: Binding(get: { reminderOn }, set: setReminder))
+                    if reminderOn {
+                        DatePicker("알림 시각", selection: reminderTime, displayedComponents: .hourAndMinute)
+                    }
+                } footer: {
+                    Text(reminderDenied
+                         ? "알림이 꺼져 있어요. 설정 앱 › 알림 › 라비에서 허용해 주세요."
+                         : "정한 시각에 \"오늘 하루, 남겨 볼까요?\"를 알려 줘요. 그날 이미 기록했으면 울리지 않아요.")
                 }
 
                 Section {
@@ -138,7 +152,17 @@ struct SettingsScreen: View {
                 #endif
 
                 Section {
-                    LabeledContent("버전", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")
+                    Link(destination: URL(string: "https://lavie-privacy.pages.dev")!) {
+                        Label("개인정보처리방침", systemImage: "hand.raised")
+                    }
+                    if let feedbackURL {
+                        Link(destination: feedbackURL) {
+                            Label("의견 보내기", systemImage: "envelope")
+                        }
+                    }
+                    LabeledContent("버전", value: Self.versionText)
+                } footer: {
+                    Text("의견은 \(Self.feedbackEmail)로 메일이 가요. 쓴 기록은 같이 보내지 않아요.")
                 }
             }
             .task { weatherLegalURL = await WeatherFill.legalURL() }
@@ -168,6 +192,51 @@ struct SettingsScreen: View {
     private func setOrganize(_ on: Bool) {
         consent = on ? .accepted : .declined
         UserDefaults.standard.set(true, forKey: OrganizeConsent.promptAnsweredKey)
+    }
+
+    private var reminderTime: Binding<Date> {
+        Binding(
+            get: { Calendar.current.startOfDay(for: .now).addingTimeInterval(TimeInterval(reminderMinutes * 60)) },
+            set: { date in
+                reminderMinutes = date.minutesOfDay
+                Task { await DailyReminder.reschedule(in: modelContext) }
+            }
+        )
+    }
+
+    private func setReminder(_ on: Bool) {
+        Task {
+            if on {
+                let granted = await DailyReminder.enable(in: modelContext)
+                reminderOn = granted
+                reminderDenied = !granted
+            } else {
+                await DailyReminder.disable()
+                reminderOn = false
+                reminderDenied = false
+            }
+        }
+    }
+
+    static let feedbackEmail = "wldn7238@gmail.com"
+
+    static var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "-"
+        let build = info?["CFBundleVersion"] as? String ?? "-"
+        return "\(version) (\(build))"
+    }
+
+    /// 메일 앱으로 의견 보내기: 제목 · 앱 버전 · iOS 버전만 미리 채운다
+    private var feedbackURL: URL? {
+        var parts = URLComponents()
+        parts.scheme = "mailto"
+        parts.path = Self.feedbackEmail
+        parts.queryItems = [
+            URLQueryItem(name: "subject", value: "[라비] 의견"),
+            URLQueryItem(name: "body", value: "\n\n\n---\n라비 \(Self.versionText) · iOS \(UIDevice.current.systemVersion)"),
+        ]
+        return parts.url
     }
 
     private func setLock(_ on: Bool) {

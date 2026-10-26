@@ -706,6 +706,8 @@ struct RecordScreen: View {
         let kind: InputKind = mode == .voice ? .voice : .text
         let duration = mode == .voice ? elapsed : nil
         RecordDraft.clear(for: date)
+        // 오늘 기록했으면 오늘 밤 알림은 뺀다
+        Task { await DailyReminder.reschedule(in: modelContext) }
         if rewrite != nil, day.pendingInput != nil {
             DayOrganizer.shared.rewrite(day, text: text, kind: kind, audioDuration: duration)
         } else {
