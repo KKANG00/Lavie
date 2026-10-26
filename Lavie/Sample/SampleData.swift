@@ -7,6 +7,7 @@
 
 import Foundation
 import SwiftData
+import UIKit
 
 enum SampleData {
     static let demoTranscript = "오늘 늦잠 자고 아홉 시 넘어서 일어났어. 동네 한 바퀴 걷다가 성수 카페에서 플랫화이트 마셨고, 점심은 회사 앞 기사식당에서 제육볶음. 오후엔 회의만 세 개라 좀 지쳤는데, 저녁에 민지랑 준호 만나서 을지로에서 노가리에 맥주 마셨어. 집 와서 영화 한 편 보고 잠. 오늘 출근길엔 아이유 밤편지만 계속 들었어."
@@ -175,6 +176,77 @@ enum SampleData {
             Block(slot: .afternoon, approxMinutes: 15 * 60, text: "KTX로 집에", place: Place(name: "강릉역", latitude: 37.7637, longitude: 128.8995)),
         ])
         try? context.save()
+    }
+
+    /// 개발용 (기기 포함): 지어낸 6박 7일 미국 여행 + 그림 예시 사진 (여행 카드 · 해외 확인용)
+    static func seedSampleUSTrip(into context: ModelContext, today: Date = .now) {
+        let start = today.startOfDay.adding(days: -80)
+        let days = (0..<7).map { start.adding(days: $0) }
+        let existing = (try? context.fetch(FetchDescriptor<DayEntry>())) ?? []
+        guard !existing.contains(where: { days.contains($0.date) && !$0.blocks.isEmpty }) else { return }
+        context.insert(Trip(title: "미국 서부 6박 7일", emoji: "🇺🇸", startDate: start, endDate: days[6]))
+        typealias P = (String, Double, Double)
+        let plan: [(String, String, WeatherCondition, [(Slot, Int, String, String?, P)], (String, UInt32, UInt32))] = [
+            ("🤩", "인천에서 날아 LA 도착. 산타모니카 해변에서 노을 보며 타코.", .clear, [
+                (.afternoon, 15 * 60, "LAX 도착, 렌터카 픽업", nil, ("LAX 공항", 33.9416, -118.4085)),
+                (.dinner, 18 * 60 + 30, "산타모니카 피어 노을 · 타코", "타코", ("산타모니카 피어", 34.0094, -118.4973)),
+            ], ("🌅", 0xF6B26B, 0x6A5ACD)),
+            ("😊", "그리피스 천문대에서 할리우드 사인, 저녁은 인앤아웃.", .clear, [
+                (.morning, 10 * 60, "그리피스 천문대", nil, ("그리피스 천문대", 34.1184, -118.3004)),
+                (.dinner, 19 * 60, "인앤아웃 버거", "햄버거", ("인앤아웃 할리우드", 34.0980, -118.3393)),
+            ], ("🔭", 0x8EC5FC, 0xE0C3FC)),
+            ("😌", "1번 국도 따라 북쪽으로. 바다 절벽 드라이브.", .partlyCloudy, [
+                (.afternoon, 14 * 60, "빅서 해안 드라이브", nil, ("빅서 빅스비 브리지", 36.3715, -121.9017)),
+            ], ("🌊", 0x5DADE2, 0xA9DFBF)),
+            ("🥰", "샌프란시스코 도착. 금문교 걷고 피셔맨스 워프 클램차우더.", .partlyCloudy, [
+                (.morning, 11 * 60, "금문교 걷기", nil, ("금문교", 37.8199, -122.4783)),
+                (.dinner, 18 * 60, "피셔맨스 워프 클램차우더", "클램차우더", ("피셔맨스 워프", 37.8080, -122.4177)),
+            ], ("🌉", 0xF1948A, 0xF8C471)),
+            ("🤩", "요세미티 하루 투어. 폭포 앞에서 한참 서 있었다.", .clear, [
+                (.afternoon, 13 * 60, "요세미티 폭포", nil, ("요세미티 밸리", 37.7456, -119.5936)),
+            ], ("🏞️", 0x82E0AA, 0x2E86C1)),
+            ("😋", "비 오는 샌프란시스코. 카페와 서점에서 느긋하게.", .rain, [
+                (.morning, 10 * 60, "블루보틀 커피", "커피", ("블루보틀 페리빌딩", 37.7955, -122.3937)),
+                (.afternoon, 15 * 60, "시티라이츠 서점", nil, ("시티라이츠 서점", 37.7976, -122.4065)),
+            ], ("☕️", 0xB0A8B9, 0xD7CCC8)),
+            ("🥹", "마지막 날. 공항 가는 길에 사워도우 빵 한 봉지.", .cloudy, [
+                (.morning, 9 * 60, "보딘 사워도우", "사워도우", ("보딘 베이커리", 37.8087, -122.4148)),
+                (.afternoon, 14 * 60, "SFO에서 귀국", nil, ("샌프란시스코 공항", 37.6213, -122.3790)),
+            ], ("✈️", 0xAED6F1, 0xFDFEFE)),
+        ]
+        for (i, day) in plan.enumerated() {
+            let blocks = day.3.map { slot, minutes, text, food, place in
+                Block(slot: slot, approxMinutes: minutes, text: text, foodName: food, place: Place(name: place.0, latitude: place.1, longitude: place.2))
+            }
+            let entry = addSimpleDay(context, days[i], mood: day.0, weather: day.2, summary: day.1, blocks: blocks)
+            // 예시 사진: 그 칸 첫 블록에 그림 한 장 (사진첩에 없는 sample- 사진, 썸네일로만 보인다)
+            if let first = entry.orderedBlocks.first {
+                first.photos = [PhotoRef(
+                    localIdentifier: "sample-us-\(i)",
+                    takenAt: days[i].addingTimeInterval(TimeInterval((first.approxMinutes ?? 12 * 60) * 60 + 300)),
+                    latitude: first.place?.latitude,
+                    longitude: first.place?.longitude,
+                    thumbnail: samplePhoto(emoji: day.4.0, from: day.4.1, to: day.4.2)
+                )]
+            }
+        }
+        try? context.save()
+    }
+
+    /// 예시 사진: 두 색 그라데이션 위에 큰 이모지 (JPEG)
+    private static func samplePhoto(emoji: String, from: UInt32, to: UInt32) -> Data? {
+        let size = CGSize(width: 600, height: 600)
+        let image = UIGraphicsImageRenderer(size: size).image { context in
+            let colors = [UIColor(hex: from).cgColor, UIColor(hex: to).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+                context.cgContext.drawLinearGradient(gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+            }
+            let text = emoji as NSString
+            let attrs: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 260)]
+            let box = text.size(withAttributes: attrs)
+            text.draw(at: CGPoint(x: (size.width - box.width) / 2, y: (size.height - box.height) / 2), withAttributes: attrs)
+        }
+        return image.jpegData(compressionQuality: 0.8)
     }
 
     @discardableResult

@@ -89,7 +89,7 @@ struct TripsTab: View {
         .onAppear {
             // 시뮬레이터 확인용: -LVOpenTrip YES → 지난 여행 상세
             if UserDefaults.standard.bool(forKey: "LVOpenTrip"), path.isEmpty,
-               let trip = trips.first(where: { $0.phase() == .past }) {
+               let trip = trips.first(where: { $0.phase() == .past && (UserDefaults.standard.string(forKey: "LVOpenTripTitle").map($0.title.contains) ?? true) }) {
                 path = [trip]
             }
         }

@@ -62,6 +62,8 @@ func seedSampleDataOnFirstLaunch(_ container: ModelContainer) {
     }
     // 시뮬레이터 확인용: -LVStripPlaces YES → 장소 좌표를 지운다 (확인 시트 · 흐린 핀 확인)
     if UserDefaults.standard.bool(forKey: "LVStripPlaces") { SampleData.stripPlaceCoordinates(in: container.mainContext) }
+    // 시뮬레이터 확인용: -LVSeedUSTrip YES → 6박 7일 미국 예시 여행
+    if UserDefaults.standard.bool(forKey: "LVSeedUSTrip") { SampleData.seedSampleUSTrip(into: container.mainContext) }
     // 시뮬레이터 확인용: -LVEmptyToday YES → 오늘 샘플을 지워 빈 하루를 본다 (다른 날 기록은 그대로)
     if UserDefaults.standard.bool(forKey: "LVEmptyToday"), let today = DayEntry.find(.now, in: container.mainContext) {
         container.mainContext.delete(today)

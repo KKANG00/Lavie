@@ -3,7 +3,7 @@
 //  Lavie
 //
 //  여행 카드 (라비 플러스): 여행 하나를 한 장으로. 디자인 "여행 카드 (라비 플러스) · 시안 3개".
-//  A 경로 지도 + 날짜 목록 · B 하루 한 장 띠 · C 탑승권(숫자와 기분). 스토리 · 피드 두 크기.
+//  A 경로 지도 + 날짜 목록 · B 하루 한 장 띠. 스토리 · 피드 두 크기.
 //  하루 카드처럼 늘 밝은 화면으로 그리고, 이미지(지도 · 사진)는 미리 불러 둔다 (ImageRenderer는 기다리지 않는다).
 //
 
@@ -12,14 +12,13 @@ import SwiftUI
 import UIKit
 
 enum TripCardStyle: String, CaseIterable, Identifiable {
-    case a, b, c
+    case a, b
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .a: "경로 지도"
         case .b: "하루 한 장"
-        case .c: "탑승권"
         }
     }
 }
@@ -51,8 +50,6 @@ struct TripCardContent {
     var photoCount: Int
     /// A: 경로를 그린 지도 이미지 (좌표가 없으면 nil → 날짜 색 띠)
     var map: UIImage?
-    /// C: 사진 줄 (최대 3장)
-    var photos: [UIImage] = []
 
     @MainActor
     static func make(trip: Trip, entries: [DayEntry]) -> TripCardContent {
@@ -99,7 +96,6 @@ struct TripCardView: View {
         switch style {
         case .a: Color(hex: 0xEAF1F8)
         case .b: Color(hex: 0xF4F3EF)
-        case .c: Color(hex: 0xF3EDE3)
         }
     }
 
@@ -108,7 +104,6 @@ struct TripCardView: View {
             switch style {
             case .a: styleA
             case .b: styleB
-            case .c: styleC
             }
         }
         .padding(.horizontal, 20)
@@ -152,6 +147,35 @@ struct TripCardView: View {
             .background(day.color, in: .rect(cornerRadius: 5))
     }
 
+    /// 스토리 4일 · 피드 3일까지 (나머지는 "외 N일의 기록")
+    private var maxDays: Int { story ? 4 : 3 }
+
+    @ViewBuilder
+    private var moreDaysNote: some View {
+        if content.days.count > maxDays {
+            Text("외 \(content.days.count - maxDays)일의 기록")
+                .font(LVFont.sans(11))
+                .foregroundStyle(Theme.muted)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    /// 칸 폭에 맞춰 늘어나는 정사각 사진 (피드 B)
+    private func flexiblePhoto(_ image: UIImage?, color: Color) -> some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFill()
+                } else {
+                    color.opacity(0.18).overlay {
+                        Image(systemName: "photo").font(.system(size: 22)).foregroundStyle(color.opacity(0.6))
+                    }
+                }
+            }
+            .clipShape(.rect(cornerRadius: 10))
+    }
+
     private func photoTile(_ image: UIImage?, color: Color, side: CGFloat) -> some View {
         Group {
             if let image {
@@ -180,10 +204,11 @@ struct TripCardView: View {
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
                     }
                 }
-                .frame(height: story ? 230 : 150)
+                // 날이 많으면 지도를 줄여 목록 자리를 낸다
+                .frame(height: story ? (content.days.count > 2 ? 180 : 230) : 150)
                 .clipped()
                 VStack(alignment: .leading, spacing: story ? 10 : 6) {
-                    ForEach(content.days.prefix(story ? 5 : 3)) { day in
+                    ForEach(content.days.prefix(maxDays)) { day in
                         HStack(alignment: .top, spacing: 8) {
                             dayTag(day)
                             VStack(alignment: .leading, spacing: 2) {
@@ -193,7 +218,7 @@ struct TripCardView: View {
                                     .lineLimit(2)
                                     .minimumScaleFactor(0.85)
                                     .fixedSize(horizontal: false, vertical: true)
-                                if story, !day.places.isEmpty {
+                                if story, content.days.count <= 3, !day.places.isEmpty {
                                     Text(day.places.joined(separator: " · "))
                                         .font(LVFont.sans(11))
                                         .foregroundStyle(Theme.muted)
@@ -204,6 +229,7 @@ struct TripCardView: View {
                             if let mood = day.mood { Text(mood).font(.system(size: story ? 18 : 15)) }
                         }
                     }
+                    moreDaysNote
                 }
                 .padding(14)
             }
@@ -220,7 +246,7 @@ struct TripCardView: View {
             titleBlock
             if story {
                 VStack(spacing: 10) {
-                    ForEach(content.days.prefix(4)) { day in
+                    ForEach(content.days.prefix(maxDays)) { day in
                         HStack(spacing: 12) {
                             photoTile(day.photo, color: day.color, side: 84)
                             VStack(alignment: .leading, spacing: 5) {
@@ -248,18 +274,18 @@ struct TripCardView: View {
                             day.color.frame(width: 4).clipShape(.rect(cornerRadius: 2)).padding(.vertical, 14)
                         }
                     }
+                    moreDaysNote
                 }
             } else {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(content.days.prefix(3)) { day in
                         VStack(alignment: .leading, spacing: 6) {
-                            photoTile(day.photo, color: day.color, side: 98)
+                            flexiblePhoto(day.photo, color: day.color)
                             dayTag(day)
                             Text(day.line)
                                 .font(LVFont.sans(11, .medium))
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(3)
-                                .minimumScaleFactor(0.85)
                             if let mood = day.mood { Text(mood).font(.system(size: 14)) }
                         }
                         .padding(8)
@@ -267,101 +293,9 @@ struct TripCardView: View {
                         .background(Color.white, in: .rect(cornerRadius: 14))
                     }
                 }
+                moreDaysNote
             }
         }
-    }
-
-    // MARK: C · 탑승권
-
-    private var styleC: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("LAVIE TRIP PASS").font(LVFont.mono(11, .medium)).tracking(2)
-                Spacer()
-                Text(content.durationText).font(LVFont.sans(11, .semibold))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 16)
-            .frame(height: 36)
-            .background(Theme.ink)
-
-            VStack(alignment: .leading, spacing: story ? 14 : 10) {
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("FROM").font(LVFont.mono(9)).foregroundStyle(Theme.muted)
-                        Text("HOME").font(LVFont.mono(story ? 22 : 18, .medium)).foregroundStyle(Theme.ink)
-                    }
-                    Spacer()
-                    Text("→").font(.system(size: story ? 22 : 18)).foregroundStyle(Theme.muted)
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text("TO").font(LVFont.mono(9)).foregroundStyle(Theme.muted)
-                        Text("\(content.emoji) \(content.title)")
-                            .font(LVFont.sans(story ? 18 : 15, .bold))
-                            .foregroundStyle(Theme.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                    }
-                }
-                Text(content.rangeText).font(LVFont.mono(11)).foregroundStyle(Theme.ink2)
-
-                HStack(spacing: 6) {
-                    stat("\(content.placeCount)", "장소", Theme.placeBg, Theme.placeFg)
-                    stat("\(content.foodCount)", "음식", Theme.foodBg, Theme.foodFg)
-                    stat("\(content.peopleCount)", "사람", Theme.personBg, Theme.personFg)
-                    stat("\(content.photoCount)", "사진", Theme.chip, Theme.ink2)
-                }
-
-                // 절취선
-                Line()
-                    .stroke(Theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-                    .frame(height: 1)
-                    .padding(.vertical, 2)
-
-                HStack(spacing: 0) {
-                    ForEach(content.days.prefix(5)) { day in
-                        VStack(spacing: 3) {
-                            Text(day.mood ?? "·").font(.system(size: story ? 24 : 20))
-                            Text("DAY \(day.index + 1)").font(LVFont.mono(9, .medium)).foregroundStyle(day.color)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-                if !content.photos.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(content.photos.indices, id: \.self) { i in
-                            Color.clear
-                                .frame(height: story ? 92 : 58)
-                                .overlay { Image(uiImage: content.photos[i]).resizable().scaledToFill() }
-                                .clipShape(.rect(cornerRadius: 10))
-                        }
-                    }
-                }
-            }
-            .padding(16)
-            .background(Color.white)
-        }
-        .clipShape(.rect(cornerRadius: 18))
-        .shadow(color: Theme.ink.opacity(0.10), radius: 14, y: 8)
-        // 탑승권은 스토리 가운데에
-        .frame(maxHeight: story ? .infinity : nil, alignment: .center)
-    }
-
-    private func stat(_ value: String, _ label: String, _ bg: Color, _ fg: Color) -> some View {
-        VStack(spacing: 1) {
-            Text(value).font(LVFont.sans(story ? 18 : 15, .bold))
-            Text(label).font(LVFont.sans(10))
-        }
-        .foregroundStyle(fg)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, story ? 8 : 5)
-        .background(bg, in: .rect(cornerRadius: 10))
-    }
-}
-
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { $0.move(to: CGPoint(x: 0, y: rect.midY)); $0.addLine(to: CGPoint(x: rect.maxX, y: rect.midY)) }
     }
 }
 
@@ -381,22 +315,17 @@ enum TripCardRenderer {
     @MainActor
     static func loadPhotos(into content: inout TripCardContent, entries: [DayEntry]) async {
         let byDate = Dictionary(entries.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
-        var all: [UIImage] = []
         // 사진 권한이 없으면 묻지 않고 저장된 썸네일만 쓴다
         let canRead = PhotoLibrary.access.canRead
         for i in content.days.indices {
             guard let entry = byDate[content.days[i].date] else { continue }
             for photo in entry.photos.sorted(by: { $0.takenAt < $1.takenAt }) {
-                var image = canRead ? await PhotoLibrary.image(for: photo.localIdentifier, side: 300, exact: true) : nil
+                var image = canRead && !photo.localIdentifier.hasPrefix("sample-")
+                    ? await PhotoLibrary.image(for: photo.localIdentifier, side: 300, exact: true) : nil
                 if image == nil, let data = photo.thumbnail { image = UIImage(data: data) }
-                if let image {
-                    if content.days[i].photo == nil { content.days[i].photo = image }
-                    if all.count < 3 { all.append(image) }
-                }
-                if content.days[i].photo != nil && all.count >= 3 { break }
+                if let image { content.days[i].photo = image; break }
             }
         }
-        content.photos = all
     }
 
     /// A의 지도: 여행 경로를 지도 사진 위에 번호 핀 · 점선으로 그린다
