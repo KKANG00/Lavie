@@ -215,7 +215,7 @@ struct TripSuggestionCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 6) {
                 Image(systemName: "sparkles").foregroundStyle(Theme.accent)
-                Text("최근 기록 중 여행 같은 날이 있어요")
+                Text("최근에 여행을 다녀오신 것 같아요")
                     .font(LVFont.sans(15, .bold))
                     .foregroundStyle(Theme.ink)
             }
