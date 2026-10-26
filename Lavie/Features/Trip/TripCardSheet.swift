@@ -111,6 +111,14 @@ struct TripCardSheet: View {
                     .aspectRatio(size.canvas, contentMode: .fit)
                     .frame(height: size == .story ? 400 : 300)
                     .clipShape(.rect(cornerRadius: 14))
+            } else if rendered.count == 1 {
+                Image(uiImage: rendered[0])
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: size == .story ? 400 : 300)
+                    .clipShape(.rect(cornerRadius: 14))
+                    .shadow(color: Theme.ink.opacity(0.10), radius: 10, y: 5)
+                    .padding(.vertical, 8)
             } else {
                 // 여러 장이면 옆으로 넘겨 본다
                 ScrollView(.horizontal) {

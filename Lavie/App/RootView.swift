@@ -117,6 +117,10 @@ struct RootView: View {
         }
         .animation(.snappy, value: organizer.toast)
         #if DEBUG
+        // 기기 확인용: -LVSeedUSTrip YES → 6박 7일 미국 예시 여행 (이미 그날들에 기록이 있으면 넣지 않는다)
+        .task {
+            if UserDefaults.standard.bool(forKey: "LVSeedUSTrip") { SampleData.seedSampleUSTrip(into: modelContext) }
+        }
         // 시뮬레이터 확인용: -LVWipeAfter N → N초 뒤 설정의 "모든 기록 지우기"와 같은 지우기 (기록이 보이는 상태에서)
         .task {
             let seconds = UserDefaults.standard.double(forKey: "LVWipeAfter")
