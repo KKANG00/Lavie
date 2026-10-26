@@ -35,7 +35,7 @@ struct TripPickDaysView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("집에서 멀리 있었던 날을 찾았어요")
+                        Text("최근에 여행을 다녀오신 것 같아요")
                             .font(LVFont.sans(18, .bold))
                             .foregroundStyle(Theme.ink)
                         Text("여행으로 묶을 날을 골라 주세요.")
