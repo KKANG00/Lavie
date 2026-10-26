@@ -56,8 +56,9 @@ final class DayEntry {
         self.updatedAt = .now
     }
 
+    /// 지운 블록은 빼고 돌려준다 (모든 기록 지우기 직후 화면이 지운 블록을 읽다 꺼지지 않게)
     var blocks: [Block] {
-        get { blockList ?? [] }
+        get { isDeleted ? [] : (blockList ?? []).filter { !$0.isDeleted } }
         set { blockList = newValue }
     }
 

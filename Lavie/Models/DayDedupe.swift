@@ -28,7 +28,7 @@ extension DayEntry {
 
     /// 같은 날 여럿 중 남길 쪽. @Query 결과에도 쓴다
     static func primary(of entries: [DayEntry]) -> DayEntry? {
-        entries.min(by: keepsBefore)
+        entries.filter { !$0.isDeleted }.min(by: keepsBefore)
     }
 
     /// 남길 순서: 먼저 만든 날(예전 기록은 맨 앞) → 첫 입력 id → 늦게 고친 날
