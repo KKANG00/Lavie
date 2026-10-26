@@ -1,0 +1,53 @@
+{
+  "identifier" : "6C1F3A52",
+  "nonRenewingSubscriptions" : [ ],
+  "products" : [ ],
+  "settings" : {
+    "_applicationInternalID" : "6824970472",
+    "_developerTeamID" : "QN943833XG",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "ko_KR",
+    "_storefront" : "KOR",
+    "_storeKitErrors" : [ ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21500001",
+      "localizations" : [
+        {
+          "description" : "",
+          "displayName" : "라비 플러스",
+          "locale" : "ko"
+        }
+      ],
+      "name" : "LaVie Plus",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [ ],
+          "codeOffers" : [ ],
+          "displayPrice" : "2200",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6700000101",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "하루 20번까지 AI 정리를 넉넉하게 쓸 수 있어요",
+              "displayName" : "라비 플러스 월간 구독",
+              "locale" : "ko"
+            }
+          ],
+          "productID" : "com.kkang.lavie.app.plus.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "LaVie Plus Monthly",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

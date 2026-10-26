@@ -43,8 +43,8 @@ struct OrganizeQuotaTests {
     @Test func capsAtLimitAndResetsAtMidnight() {
         let clock = TestClock(noon())
         let quota = OrganizeQuota(local: MemoryUsageStore(), now: { clock.now })
-        #expect(quota.remaining == OrganizeQuota.dailyLimit)
-        for _ in 0..<(OrganizeQuota.dailyLimit - 1) { quota.recordSuccess() }
+        #expect(quota.remaining == OrganizeQuota.freeLimit)
+        for _ in 0..<(OrganizeQuota.freeLimit - 1) { quota.recordSuccess() }
         #expect(quota.remaining == 1)
         #expect(!quota.isCapped())
         #expect(quota.isCapped(inFlight: 1), "정리 중인 것도 곧 센다")
@@ -87,11 +87,21 @@ struct OrganizeQuotaTests {
         #expect(quota.usedToday == 0)
     }
 
+    @Test func plusRaisesTheLimit() {
+        var plus = false
+        let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: OrganizeUsage.dayKey(.now), count: OrganizeQuota.freeLimit)),
+                                  isPlus: { plus })
+        #expect(quota.isCapped(), "무료 3번을 다 썼다")
+        plus = true
+        #expect(!quota.isCapped(), "라비 플러스면 20번까지")
+        #expect(quota.remaining == OrganizeQuota.plusLimit - OrganizeQuota.freeLimit)
+    }
+
     @Test func resetTodayClearsCount() {
-        let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: OrganizeUsage.dayKey(.now), count: OrganizeQuota.dailyLimit)))
+        let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: OrganizeUsage.dayKey(.now), count: OrganizeQuota.freeLimit)))
         #expect(quota.isCapped())
         quota.resetToday()
-        #expect(quota.remaining == OrganizeQuota.dailyLimit)
+        #expect(quota.remaining == OrganizeQuota.freeLimit)
     }
 }
 
@@ -249,7 +259,7 @@ extension OrganizeConsentTests {
     @Test func cappedSavesWithoutCalling() async throws {
         try await withAccepted {
             let context = try quotaContext()
-            let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: OrganizeUsage.dayKey(.now), count: OrganizeQuota.dailyLimit)))
+            let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: OrganizeUsage.dayKey(.now), count: OrganizeQuota.freeLimit)))
             let parser = QuotaStubParser()
             let organizer = DayOrganizer(network: onlineNetwork(), makeParser: { parser }, usesPhotos: false, quota: quota)
             let entry = DayEntry(date: Date.now.startOfDay.adding(days: -630))
@@ -278,7 +288,7 @@ extension OrganizeConsentTests {
     @Test func inFlightOrganizeReservesQuota() async throws {
         try await withAccepted {
             let context = try quotaContext()
-            let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: OrganizeUsage.dayKey(.now), count: OrganizeQuota.dailyLimit - 1)))
+            let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: OrganizeUsage.dayKey(.now), count: OrganizeQuota.freeLimit - 1)))
             let organizer = DayOrganizer(network: onlineNetwork(), makeParser: { QuotaStubParser() }, usesPhotos: false, quota: quota)
             let a = DayEntry(date: Date.now.startOfDay.adding(days: -640))
             let b = DayEntry(date: Date.now.startOfDay.adding(days: -641))
@@ -291,7 +301,7 @@ extension OrganizeConsentTests {
             #expect(b.awaitingQuota == true)
             await waitAll(organizer)
             #expect(organizer.startTime(of: a) == nil)
-            #expect(quota.usedToday == OrganizeQuota.dailyLimit)
+            #expect(quota.usedToday == OrganizeQuota.freeLimit)
         }
     }
 
@@ -300,7 +310,7 @@ extension OrganizeConsentTests {
         try await withAccepted {
             let context = try quotaContext()
             let clock = TestClock(noon())
-            let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: "2026-10-24", count: OrganizeQuota.dailyLimit)), now: { clock.now })
+            let quota = OrganizeQuota(local: MemoryUsageStore(OrganizeUsage(day: "2026-10-24", count: OrganizeQuota.freeLimit)), now: { clock.now })
             let organizer = DayOrganizer(network: onlineNetwork(), makeParser: { QuotaStubParser() }, usesPhotos: false, quota: quota)
 
             // 저장한 시각이 다른 네 날 (날짜 순서와 저장 순서를 일부러 다르게)
@@ -320,7 +330,7 @@ extension OrganizeConsentTests {
             // 다음 날 실행
             clock.now = noon().adding(days: 1)
             // 이날은 이미 세 번만 남은 상태로 (네 글 중 세 개만 정리되게)
-            for _ in 0..<(OrganizeQuota.dailyLimit - 3) { quota.recordSuccess() }
+            for _ in 0..<(OrganizeQuota.freeLimit - 3) { quota.recordSuccess() }
             organizer.resumeWaiting(in: context)
             // 40분 · 30분 · 20분 전에 쓴 글이 먼저 (10분 전 글은 남는다)
             #expect(organizer.isRunning(entries[1]))
@@ -336,7 +346,7 @@ extension OrganizeConsentTests {
                 #expect(!entries[i].blocks.isEmpty)
             }
             #expect(organizer.toast == "미뤄 둔 기록을 정리했어요")
-            #expect(quota.usedToday == OrganizeQuota.dailyLimit)
+            #expect(quota.usedToday == OrganizeQuota.freeLimit)
             #expect(entries[0].awaitingQuota == true)
             #expect(entries[0].pendingInput != nil)
 

@@ -91,8 +91,9 @@ final class MemoryUsageStore: OrganizeUsageStore {
 final class OrganizeQuota {
     static let shared = OrganizeQuota.live()
 
-    /// 하루 정리 상한
-    static let dailyLimit = 5
+    /// 하루 정리 상한: 무료 3번, 라비 플러스 20번
+    static let freeLimit = 3
+    static let plusLimit = 20
     /// 이 글자 수 이상인데 "하루 기록이 아님"으로 끝난 정리도 한 번으로 센다
     static let notADayCountsFrom = 200
 
@@ -109,19 +110,23 @@ final class OrganizeQuota {
     @ObservationIgnored private let now: () -> Date
     /// 개발용 설정(상한 끄기 · 상한 도달 흉내)을 따를지. 앱에서만 켠다
     @ObservationIgnored private let followsDebugSettings: Bool
+    /// 라비 플러스 구독 중인지 (테스트는 넣어 준 값)
+    @ObservationIgnored private let isPlus: () -> Bool
 
-    init(local: OrganizeUsageStore, cloud: OrganizeUsageStore? = nil, now: @escaping () -> Date = { .now }, followsDebugSettings: Bool = false) {
+    init(local: OrganizeUsageStore, cloud: OrganizeUsageStore? = nil, now: @escaping () -> Date = { .now }, followsDebugSettings: Bool = false, isPlus: @escaping () -> Bool = { false }) {
         self.local = local
         self.cloud = cloud
         self.now = now
         self.followsDebugSettings = followsDebugSettings
+        self.isPlus = isPlus
         usage = OrganizeUsage.merge(local.load(), cloud?.load())
     }
 
     /// iCloud를 쓸 수 있고 동기화를 켰으면 키값 저장소도 쓴다 (설정을 바꾸면 다음 실행부터)
     private static func live() -> OrganizeQuota {
         let usesCloud = CloudSync.isOn && CloudSync.isAllowedHere && FileManager.default.ubiquityIdentityToken != nil
-        let quota = OrganizeQuota(local: DefaultsUsageStore(), cloud: usesCloud ? CloudUsageStore() : nil, followsDebugSettings: true)
+        let quota = OrganizeQuota(local: DefaultsUsageStore(), cloud: usesCloud ? CloudUsageStore() : nil, followsDebugSettings: true,
+                                  isPlus: { PlusStore.shared.isPlus })
         #if DEBUG
         // 시뮬레이터 확인용: -LVQuotaUsed N → 오늘 N번 정리한 것으로 시작
         if UserDefaults.standard.object(forKey: "LVQuotaUsed") != nil {
@@ -140,8 +145,13 @@ final class OrganizeQuota {
         return usage.count
     }
 
+    /// 오늘 쓸 수 있는 횟수 (무료 3 · 라비 플러스 20)
+    var dailyLimit: Int { isPlus() ? Self.plusLimit : Self.freeLimit }
+    /// 라비 플러스면 남은 횟수 표시를 하지 않는다
+    var isPlusUser: Bool { isPlus() }
+
     /// 오늘 남은 횟수
-    var remaining: Int { max(0, Self.dailyLimit - usedToday) }
+    var remaining: Int { max(0, dailyLimit - usedToday) }
 
     /// 상한을 적용하는지 (개발용 "정리 상한 끄기")
     var isEnforced: Bool {
@@ -157,7 +167,7 @@ final class OrganizeQuota {
         if followsDebugSettings, UserDefaults.standard.string(forKey: "LVForceFailure") == "capped" { return true }
         #endif
         guard isEnforced else { return false }
-        return usedToday + inFlight >= Self.dailyLimit
+        return usedToday + inFlight >= dailyLimit
     }
 
     /// 정리 한 번 (성공, 또는 긴 글이 하루 기록이 아니라고 판단된 경우)

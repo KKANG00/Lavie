@@ -363,6 +363,7 @@ private struct QuotaRecordCard: View {
     @Bindable var entry: DayEntry
     let text: String
     @State private var expanded = false
+    @State private var showPlus = false
 
     private var isAppend: Bool { !entry.blocks.isEmpty }
 
@@ -370,7 +371,7 @@ private struct QuotaRecordCard: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    QuotaDots(used: OrganizeQuota.dailyLimit, color: Theme.noticeWarn)
+                    QuotaDots(used: OrganizeQuota.shared.dailyLimit, total: OrganizeQuota.shared.dailyLimit, color: Theme.noticeWarn)
                     Text("오늘 정리는 여기까지예요")
                         .font(LVFont.sans(16, .bold))
                         .foregroundStyle(Theme.noticeWarn)
@@ -405,12 +406,27 @@ private struct QuotaRecordCard: View {
             .background(Theme.background, in: .rect(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.segment))
 
-            Text("내일 다시 정리돼요")
-                .font(LVFont.sans(12))
-                .foregroundStyle(Theme.muted)
+            HStack {
+                Text("내일 다시 정리돼요")
+                    .font(LVFont.sans(12))
+                    .foregroundStyle(Theme.muted)
+                Spacer(minLength: 8)
+                if !PlusStore.shared.isPlus {
+                    Button("라비 플러스로 지금 정리") { showPlus = true }
+                        .font(LVFont.sans(13, .semibold))
+                        .foregroundStyle(Theme.accent)
+                }
+            }
         }
         .statusCard(tone: Theme.noticeWarn)
         .discardable(entry)
+        .sheet(isPresented: $showPlus) {
+            PlusSheet(origin: .limit) {
+                // 구독하면 상한이 올라가니 미뤄 둔 글을 바로 정리한다
+                entry.awaitingQuota = nil
+                DayOrganizer.shared.retry(entry)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("정리 상태")
     }

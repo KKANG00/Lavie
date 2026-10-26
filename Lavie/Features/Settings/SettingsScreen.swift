@@ -8,6 +8,7 @@
 import AVFoundation
 import CoreLocation
 import Photos
+import StoreKit
 import SwiftData
 import SwiftUI
 
@@ -37,6 +38,9 @@ struct SettingsScreen: View {
     @AppStorage(DailyReminder.enabledKey) private var reminderOn = false
     @AppStorage(DailyReminder.minutesKey) private var reminderMinutes = DailyReminder.defaultMinutes
     @State private var reminderDenied = false
+    @State private var plus = PlusStore.shared
+    @State private var showPlus = false
+    @State private var showManage = false
     private var sync: CloudSync { .shared }
 
     var body: some View {
@@ -56,6 +60,22 @@ struct SettingsScreen: View {
                     }
                 } footer: {
                     Text("다음 정리부터 이 말투로 요약해요. 이미 있는 요약은 그대로예요.")
+                }
+
+                Section {
+                    if plus.isPlus {
+                        LabeledContent("라비 플러스", value: "이용 중")
+                        Button("구독 관리") { showManage = true }
+                    } else {
+                        Button {
+                            showPlus = true
+                        } label: {
+                            LabeledContent("라비 플러스", value: "하루 \(OrganizeQuota.plusLimit)번 정리")
+                        }
+                        .tint(Theme.ink)
+                    }
+                } footer: {
+                    Text("무료는 하루 \(OrganizeQuota.freeLimit)번 정리할 수 있어요.")
                 }
 
                 Section {
@@ -134,7 +154,7 @@ struct SettingsScreen: View {
                         Text("상한 도달").tag("capped")
                     }
                     Toggle("정리 상한 끄기", isOn: $quotaOff)
-                    LabeledContent("오늘 정리 횟수", value: "\(OrganizeQuota.shared.usedToday) / \(OrganizeQuota.dailyLimit)")
+                    LabeledContent("오늘 정리 횟수", value: "\(OrganizeQuota.shared.usedToday) / \(OrganizeQuota.shared.dailyLimit)")
                     Button("오늘 정리 횟수 초기화") { OrganizeQuota.shared.resetToday() }
                     Toggle("가짜 정리 결과 (API 안 씀)", isOn: $mockParser)
                     // iCloud와 동기화 중이면 샘플이 진짜 기록과 섞여 올라가니 막는다
@@ -174,6 +194,8 @@ struct SettingsScreen: View {
                     Button("완료") { dismiss() }
                 }
             }
+            .sheet(isPresented: $showPlus) { PlusSheet(origin: .settings) }
+            .manageSubscriptionsSheet(isPresented: $showManage)
             .alert("잠금을 켜지 못했어요", isPresented: .constant(lockError != nil), presenting: lockError) { _ in
                 Button("확인") { lockError = nil }
             } message: { Text($0) }

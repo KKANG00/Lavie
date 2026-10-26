@@ -81,6 +81,9 @@ struct RecordScreen: View {
     @State private var highlightTask: Task<Void, Never>?
     /// 닫기를 눌렀는데 쓴 글이 있으면 임시저장할지 묻는다
     @State private var confirmClose = false
+    /// 무료 정리를 다 썼을 때 라비 플러스 시트 (이번 기록에서 한 번만)
+    @State private var showPlus = false
+    @State private var plusOffered = false
     /// 임시저장한 글로 채워 열었는지 (안내 한 줄)
     @State private var restoredDraft = false
 
@@ -114,6 +117,10 @@ struct RecordScreen: View {
         layout
         .environment(\.foldPosture, fold)
         .background(Theme.background)
+        .sheet(isPresented: $showPlus, onDismiss: save) {
+            // 구독하면 상한이 20번으로 올라가 바로 정리되고, "내일 정리할게요"면 저장만 한다 (둘 다 닫히면서 저장)
+            PlusSheet(origin: .limit)
+        }
         .alert("쓰던 기록을 임시저장할까요?", isPresented: $confirmClose) {
             Button("임시저장") { closeKeepingDraft() }
             Button("저장 안 함", role: .destructive) { closeDiscardingDraft() }
@@ -152,6 +159,8 @@ struct RecordScreen: View {
             #if DEBUG
             // 시뮬레이터 확인용: -LVRecordText "…" → 입력창을 채워 연다
             if transcript.isEmpty, let text = UserDefaults.standard.string(forKey: "LVRecordText") { transcript = text }
+            // 시뮬레이터 확인용: -LVShowPlus YES → 라비 플러스 시트를 바로 연다
+            if UserDefaults.standard.bool(forKey: "LVShowPlus") { plusOffered = true; showPlus = true }
             #endif
             lexicon = EntityLexicon.load(from: modelContext)
             if mode == .text { editorFocused = true }
@@ -268,10 +277,10 @@ struct RecordScreen: View {
     /// 오늘 정리 횟수 (디자인 LimitA 1번): 한 번 남았을 때 · 다 썼을 때만
     @ViewBuilder
     private var quotaNote: some View {
-        if OrganizeConsent.isAccepted, quota.isEnforced, waitsForQuota || quota.remaining == 1 {
-            let used = waitsForQuota ? OrganizeQuota.dailyLimit : OrganizeQuota.dailyLimit - 1
+        if OrganizeConsent.isAccepted, quota.isEnforced, !quota.isPlusUser, waitsForQuota || quota.remaining == 1 {
+            let used = waitsForQuota ? quota.dailyLimit : quota.dailyLimit - 1
             HStack(spacing: 6) {
-                QuotaDots(used: used)
+                QuotaDots(used: used, total: quota.dailyLimit)
                 Text(waitsForQuota ? "오늘 정리는 여기까지예요 · 글은 저장돼요" : "오늘 정리는 한 번 남았어요")
             }
             .font(LVFont.sans(12))
@@ -698,8 +707,18 @@ struct RecordScreen: View {
         dismiss()
     }
 
-    /// 원문만 저장하고 바로 닫는다. 정리는 DayOrganizer가 백그라운드에서 한다
+    /// 무료 정리를 다 썼으면 저장 전에 라비 플러스를 한 번 보여 준다 ("내일 정리할게요"면 그대로 저장)
     private func organize() {
+        if waitsForQuota, !quota.isPlusUser, !plusOffered {
+            plusOffered = true
+            showPlus = true
+            return
+        }
+        save()
+    }
+
+    /// 원문만 저장하고 바로 닫는다. 정리는 DayOrganizer가 백그라운드에서 한다
+    private func save() {
         let text = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !InputCheck.isTooLong(text) else { return }
         let day = entry ?? DayEntry.findOrCreate(date, in: modelContext)
@@ -720,11 +739,12 @@ struct RecordScreen: View {
 /// 오늘 정리 횟수 점 (쓴 만큼 진하게)
 struct QuotaDots: View {
     let used: Int
+    var total: Int = OrganizeQuota.freeLimit
     var color: Color = Theme.ink
 
     var body: some View {
         HStack(spacing: 3) {
-            ForEach(0..<OrganizeQuota.dailyLimit, id: \.self) { i in
+            ForEach(0..<total, id: \.self) { i in
                 Circle()
                     .fill(i < used ? color : Theme.line)
                     .frame(width: 8, height: 8)
