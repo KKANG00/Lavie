@@ -2,7 +2,7 @@
 //  TripHintTests.swift
 //  LavieTests
 //
-//  여행 같은 날: 여행 단어 · 평소 위치에서 50km 넘게 · 평소 위치를 모를 때
+//  여행 같은 날: 여행 단어 · 평소 위치에서 100km 넘게 · 평소 위치를 모를 때
 //
 
 import CoreLocation

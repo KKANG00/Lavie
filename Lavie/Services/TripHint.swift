@@ -3,7 +3,7 @@
 //  Lavie
 //
 //  "여행 같은 날"인지 기기 안에서 가늠한다 (여행에 추가 팁을 그런 날에만 띄우려고).
-//  둘 중 하나면 여행 같은 날: 글에 여행 단어가 있거나, 장소 · 사진 위치가 평소 기록 위치에서 50km 넘게 떨어짐.
+//  둘 중 하나면 여행 같은 날: 글에 여행 단어가 있거나, 장소 · 사진 위치가 평소 기록 위치에서 100km 넘게 떨어짐.
 //  평소 위치 = 위치를 0.5°(약 50km) 칸으로 묶었을 때 기록한 날이 가장 많은 칸. 위치 있는 날이 5일 미만이면 거리로는 판단하지 않는다.
 //  (장소 수가 아니라 날 수로 센다: 여행 사흘 동안 장소를 많이 남겨도 그곳이 "평소 위치"가 되지 않게)
 //
@@ -13,7 +13,7 @@ import Foundation
 
 enum TripHint {
     static let words = ["여행", "숙소", "호텔", "공항", "비행기", "ktx", "srt", "기차", "리조트", "게스트하우스", "펜션", "에어비앤비"]
-    static let farMeters: CLLocationDistance = 50_000
+    static let farMeters: CLLocationDistance = 100_000
     static let minHomePoints = 5
 
     static func looksLikeTrip(_ entry: DayEntry, others: [DayEntry]) -> Bool {
