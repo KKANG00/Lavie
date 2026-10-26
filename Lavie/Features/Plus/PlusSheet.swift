@@ -106,13 +106,10 @@ struct PlusSheet: View {
         .task { if store.product == nil { await store.load() } }
     }
 
+    /// 비교표: 줄마다 한 행(HStack), 라비 플러스 열은 행마다 같은 폭의 바탕을 깔아 위아래로 이어지게
     private var comparison: some View {
-        Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
-            GridRow {
-                Color.clear.frame(height: 1)
-                header("무료", plus: false)
-                header("라비 플러스", plus: true)
-            }
+        VStack(spacing: 0) {
+            row(nil, free: "무료", plus: "라비 플러스", header: true)
             row("하루 정리", free: "\(OrganizeQuota.freeLimit)번", plus: "\(OrganizeQuota.plusLimit)번")
             row("기록 · 모아보기 · 여행", free: "✓", plus: "✓")
             row("하루 카드", free: "✓", plus: "✓")
@@ -124,33 +121,27 @@ struct PlusSheet: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.border))
     }
 
-    private func header(_ title: String, plus: Bool) -> some View {
-        Text(title)
-            .font(LVFont.sans(12, .bold))
-            .foregroundStyle(plus ? Theme.accent : Theme.muted)
-            .frame(width: plus ? 96 : 72)
-            .padding(.vertical, 9)
-            .background(plus ? Theme.accent.opacity(0.08) : .clear)
-    }
-
-    private func row(_ title: String, free: String, plus: String) -> some View {
-        GridRow {
-            Text(title)
+    private func row(_ title: String?, free: String, plus: String, header: Bool = false) -> some View {
+        HStack(spacing: 0) {
+            Text(title ?? "")
                 .foregroundStyle(Theme.ink)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text(free)
-                .foregroundStyle(Theme.ink2)
+                .font(header ? LVFont.sans(12, .bold) : LVFont.sans(13))
+                .foregroundStyle(header ? Theme.muted : Theme.ink2)
                 .frame(width: 72)
             Text(plus)
-                .fontWeight(.bold)
+                .font(LVFont.sans(header ? 12 : 13, .bold))
                 .foregroundStyle(Theme.accent)
                 .frame(width: 96)
                 .frame(maxHeight: .infinity)
                 .background(Theme.accent.opacity(0.08))
         }
-        .overlay(alignment: .top) { Theme.segment.frame(height: 1) }
+        .frame(height: header ? 36 : 42)
+        .overlay(alignment: .top) {
+            if !header { Theme.segment.frame(height: 1) }
+        }
     }
 
     private func subscribe() async {

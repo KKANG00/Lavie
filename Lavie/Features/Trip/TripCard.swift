@@ -190,7 +190,9 @@ struct TripCardView: View {
                                 Text(day.line)
                                     .font(LVFont.sans(story ? 13 : 12, .medium))
                                     .foregroundStyle(Theme.ink)
-                                    .lineLimit(story ? 2 : 1)
+                                    .lineLimit(2)
+                                    .minimumScaleFactor(0.85)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 if story, !day.places.isEmpty {
                                     Text(day.places.joined(separator: " · "))
                                         .font(LVFont.sans(11))
@@ -230,6 +232,8 @@ struct TripCardView: View {
                                     .font(LVFont.sans(13, .medium))
                                     .foregroundStyle(Theme.ink)
                                     .lineLimit(2)
+                                    .minimumScaleFactor(0.85)
+                                    .fixedSize(horizontal: false, vertical: true)
                                 HStack(spacing: 4) {
                                     if let mood = day.mood { Text(mood) }
                                     if let weather = day.weather { Text(weather) }
@@ -255,6 +259,7 @@ struct TripCardView: View {
                                 .font(LVFont.sans(11, .medium))
                                 .foregroundStyle(Theme.ink)
                                 .lineLimit(3)
+                                .minimumScaleFactor(0.85)
                             if let mood = day.mood { Text(mood).font(.system(size: 14)) }
                         }
                         .padding(8)
