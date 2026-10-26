@@ -64,10 +64,16 @@ struct OnboardingFlow: View {
                         .foregroundStyle(Theme.ink)
                         .lineSpacing(3)
                         .accessibilityAddTraits(.isHeader)
-                    Text("아침부터 밤까지, 다닌 곳 · 먹은 것 · 만난 사람이 한 장에 모여요.")
-                        .font(LVFont.sans(15))
-                        .foregroundStyle(Theme.ink2)
-                        .lineSpacing(5)
+                    // "밤까지," 뒤에서 줄을 바꾸고 둘째 줄은 한 줄 안에 (좁으면 글자를 조금 줄인다)
+                    VStack(spacing: 4) {
+                        Text("아침부터 밤까지,")
+                        Text("다닌 곳 · 먹은 것 · 만난 사람이 한 장에 모여요.")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                    }
+                    .font(LVFont.sans(15))
+                    .foregroundStyle(Theme.ink2)
+                    .accessibilityElement(children: .combine)
                 }
                 .multilineTextAlignment(.center)
                 HStack(spacing: 8) {

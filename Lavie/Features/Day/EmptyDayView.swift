@@ -78,6 +78,8 @@ struct EmptyDayView: View {
             Text(slot.title)
                 .font(LVFont.sans(14, .semibold))
                 .foregroundStyle(slot.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .frame(width: 58, alignment: .leading)
             if events.isEmpty && slotPhotos.isEmpty {
                 Text(slot.emptyQuestion)

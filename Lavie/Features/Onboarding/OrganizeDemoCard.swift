@@ -211,6 +211,8 @@ private struct DemoFrame: View {
             Text(row.slot.title)
                 .font(LVFont.sans(12.5, .semibold))
                 .foregroundStyle(row.slot.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .frame(width: 54, alignment: .leading)
             ZStack(alignment: .leading) {
                 Text(row.slot.emptyQuestion)

@@ -32,6 +32,8 @@ struct LavieApp: App {
                 AppShell()
                     .environment(router)
                     .preferredColorScheme(.light)
+                    // 글자 크게는 표준 단계(가장 큰 것)까지만 따른다. 손쉬운 사용 큰 글자(AX)는 칸 · 카드 배치가 무너진다
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     // Duo 반쯤 접음(책 · 탁상 자세)
                     .readsFoldPosture()
             }
