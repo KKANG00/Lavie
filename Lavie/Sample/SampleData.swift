@@ -155,18 +155,21 @@ enum SampleData {
     }
 
     /// 개발용 (기기 포함): 지어낸 3일짜리 여행 하나를 넣는다 (여행 카드 확인용). 기록이 있는 날은 건드리지 않는다
-    static func seedSampleTrip(into context: ModelContext, today: Date = .now) {
-        let start = today.startOfDay.adding(days: -40)
+    /// asCandidate: 여행으로 묶지 않고 기록만 넣는다 (여행 후보 · 자동 제안 확인용, 25일 전)
+    static func seedSampleTrip(into context: ModelContext, today: Date = .now, asCandidate: Bool = false) {
+        let start = today.startOfDay.adding(days: asCandidate ? -25 : -40)
         let days = (0..<3).map { start.adding(days: $0) }
         let existing = (try? context.fetch(FetchDescriptor<DayEntry>())) ?? []
         guard !existing.contains(where: { days.contains($0.date) && !$0.blocks.isEmpty }) else { return }
-        context.insert(Trip(title: "강릉 2박 3일", emoji: "🌊", startDate: start, endDate: days[2]))
+        if !asCandidate {
+            context.insert(Trip(title: "강릉 2박 3일", emoji: "🌊", startDate: start, endDate: days[2]))
+        }
         addSimpleDay(context, days[0], mood: "🤩", weather: .clear, summary: "KTX 타고 강릉 도착. 중앙시장 감자전에 닭강정, 저녁엔 경포 바다.", blocks: [
             Block(slot: .morning, approxMinutes: 10 * 60, text: "KTX로 강릉역 도착", place: Place(name: "강릉역", latitude: 37.7637, longitude: 128.8995)),
             Block(slot: .lunch, approxMinutes: 12 * 60 + 30, text: "중앙시장 감자전 · 닭강정", foodName: "감자전", place: Place(name: "강릉중앙시장", latitude: 37.7545, longitude: 128.8995)),
             Block(slot: .dinner, approxMinutes: 18 * 60 + 30, text: "경포해변 산책", place: Place(name: "경포해변", latitude: 37.8055, longitude: 128.9086)),
         ])
-        addSimpleDay(context, days[1], mood: "🥰", weather: .partlyCloudy, summary: "안목 커피거리에서 바다 보며 커피, 초당순두부로 저녁.", blocks: [
+        addSimpleDay(context, days[1], mood: "🥰", weather: .partlyCloudy, summary: "여행 둘째 날. 안목 커피거리에서 바다 보며 커피, 초당순두부로 저녁.", blocks: [
             Block(slot: .morning, approxMinutes: 10 * 60 + 30, text: "안목해변 커피거리", foodName: "커피", place: Place(name: "안목해변", latitude: 37.7726, longitude: 128.9476)),
             Block(slot: .afternoon, approxMinutes: 15 * 60, text: "오죽헌 구경", place: Place(name: "오죽헌", latitude: 37.7794, longitude: 128.8781)),
             Block(slot: .dinner, approxMinutes: 19 * 60, text: "초당순두부", foodName: "초당순두부", place: Place(name: "초당순두부마을", latitude: 37.7912, longitude: 128.9142)),

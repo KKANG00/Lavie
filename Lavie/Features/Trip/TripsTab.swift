@@ -10,8 +10,17 @@ import SwiftUI
 
 struct TripsTab: View {
     @Query(sort: \Trip.startDate, order: .reverse) private var trips: [Trip]
+    @Query private var entries: [DayEntry]
+    /// "아니에요"로 넘기면 다시 계산하도록
+    @State private var dismissTick = 0
     @State private var showNewTrip = false
     @State private var path: [Trip] = []
+
+    /// 아직 여행에 안 묶인 여행 같은 날 (가장 최근 구간)
+    private var candidate: TripCandidate? {
+        _ = dismissTick
+        return TripCandidates.find(entries: entries, trips: trips).first
+    }
 
     /// 연도별 (최근 연도 먼저, 연도 안에서는 늦게 시작한 여행 먼저)
     private var byYear: [(year: Int, trips: [Trip])] {
@@ -30,13 +39,17 @@ struct TripsTab: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if trips.isEmpty {
-                        EmptyStateCard(
-                            icon: "suitcase",
-                            title: "아직 여행이 없어요",
-                            message: "여행을 만들면 그 기간의 하루들이\n한곳에 모여요."
-                        )
-                        Button("여행 만들기") { showNewTrip = true }
-                            .buttonStyle(PrimaryButtonStyle())
+                        // 여행 같은 날이 있으면 자동 제안(C), 없으면 그림 + 한 줄(A)
+                        if let candidate {
+                            TripSuggestionCard(candidate: candidate) {
+                                TripCandidates.dismiss(candidate)
+                                dismissTick += 1
+                            }
+                            Button("직접 여행 만들기") { showNewTrip = true }
+                                .buttonStyle(PrimaryButtonStyle())
+                        } else {
+                            TripsEmptyIntro { showNewTrip = true }
+                        }
                     }
                     if !trips.isEmpty {
                         Text(statsText)
@@ -82,11 +95,14 @@ struct TripsTab: View {
             }
             .navigationDestination(for: Trip.self) { TripDetailScreen(trip: $0) }
             .sheet(isPresented: $showNewTrip) {
-                TripEditSheet(trip: nil, defaultStart: .now)
+                // 여행 같은 날이 있으면 기록된 날에서 고르기(B), 없으면 직접 입력(A)
+                TripCreateSheet(candidate: candidate)
             }
         }
         #if DEBUG
         .onAppear {
+            // 시뮬레이터 확인용: -LVNewTrip YES → 여행 만들기 시트
+            if UserDefaults.standard.bool(forKey: "LVNewTrip") { showNewTrip = true }
             // 시뮬레이터 확인용: -LVOpenTrip YES → 지난 여행 상세
             if UserDefaults.standard.bool(forKey: "LVOpenTrip"), path.isEmpty,
                let trip = trips.first(where: { $0.phase() == .past && (UserDefaults.standard.string(forKey: "LVOpenTripTitle").map($0.title.contains) ?? true) }) {

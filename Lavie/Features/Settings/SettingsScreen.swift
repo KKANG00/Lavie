@@ -158,6 +158,10 @@ struct SettingsScreen: View {
                     Button("예시 여행 넣기 (여행 카드 확인용)") {
                         SampleData.seedSampleTrip(into: modelContext)
                     }
+                    Button("여행 후보 데이터 넣기 (여행으로 안 묶은 강릉 3일)") {
+                        SampleData.seedSampleTrip(into: modelContext, asCandidate: true)
+                        UserDefaults.standard.removeObject(forKey: TripCandidates.dismissedKey)
+                    }
                     Button("예시 미국 여행 넣기 (6박 7일 · 사진 포함)") {
                         SampleData.seedSampleUSTrip(into: modelContext)
                     }

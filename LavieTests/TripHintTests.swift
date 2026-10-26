@@ -58,3 +58,24 @@ struct TripHintTests {
         #expect(!TripHint.looksLikeTrip(far, others: [far, other]), "위치가 5개 미만이면 거리로는 판단하지 않는다")
     }
 }
+
+@MainActor
+struct TripCandidatesTests {
+    @Test func sampleCandidateSpansThreeDays() throws {
+        let container = try ModelContainer(
+            for: DayEntry.self, Block.self, Trip.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        let context = ModelContext(container)
+        SampleData.seed(into: context)
+        SampleData.seedSampleTrip(into: context, asCandidate: true)
+        let entries = try context.fetch(FetchDescriptor<DayEntry>())
+        let trips = try context.fetch(FetchDescriptor<Trip>())
+        let defaults = try #require(UserDefaults(suiteName: "TripCandidatesTests"))
+        defaults.removePersistentDomain(forName: "TripCandidatesTests")
+        let candidates = TripCandidates.find(entries: entries, trips: trips, defaults: defaults)
+        let first = try #require(candidates.first)
+        #expect(first.dayCount == 3, "\(candidates.map { $0.days.map { "\($0.date) \($0.reasons)" } })")
+        #expect(first.suggestedTitle.hasPrefix("강릉"))
+    }
+}
