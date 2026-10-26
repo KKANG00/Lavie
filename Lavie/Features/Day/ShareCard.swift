@@ -2,8 +2,8 @@
 //  ShareCard.swift
 //  Lavie
 //
-//  하루 공유 카드: 템플릿 A(카드 그대로) · C(카드 + 다섯 칸 시간대), 스토리 9:16 · 피드 4:5.
-//  디자인 시안 ShareSummaryA · ShareSummaryC. ImageRenderer로 그리므로 버튼 · 팁 · AsyncImage 없이 정적으로.
+//  하루 카드: 템플릿 심플(요약 · 기분 · 날씨 · 음악) · 지도(그날 다닌 길 + 요약), 스토리 9:16 · 피드 4:5.
+//  디자인 시안 "하루 카드 템플릿 · 심플 / 지도". ImageRenderer로 그리므로 버튼 · 팁 · AsyncImage 없이 정적으로.
 //  쓴 글 원문(entry.inputs)은 넣지 않는다.
 //
 
@@ -11,6 +11,12 @@ import SwiftUI
 import UIKit
 
 // MARK: - 옵션
+
+enum ShareTemplate: String, CaseIterable, Identifiable {
+    case simple, map
+    var id: String { rawValue }
+    var title: String { self == .simple ? "심플" : "지도" }
+}
 
 enum ShareSize: String, CaseIterable, Identifiable {
     case story, feed
@@ -54,31 +60,23 @@ enum ShareBackground: String, CaseIterable, Identifiable {
 }
 
 struct ShareOptions: Equatable {
+    var template: ShareTemplate = .simple
     var size: ShareSize = .story
     var background: ShareBackground = .dayColor
     var showsMood = true
     var showsWeather = true
     var showsSong = true
-    /// 시간대별 사진 (사진이 있는 시간대만)
-    var showsSlots = true
 }
 
 // MARK: - 카드에 넣을 값 (옵션을 적용한 결과)
 
 struct ShareCardContent {
-    /// C: 시간대마다 그 시간대 사진 (글은 넣지 않는다)
-    struct SlotLine: Identifiable {
-        let slot: Slot
+    /// 지도: 그날 다닌 곳 (번호 · 이름 · 시각)
+    struct Stop: Identifiable {
+        let number: Int
+        let name: String
         let time: String?
-        let photos: [UIImage]
-
-        var id: Slot { slot }
-    }
-
-    /// 미리 불러 둔 사진과 그 사진이 붙은 시간대
-    struct SlotPhoto {
-        let slot: Slot
-        let image: UIImage
+        var id: Int { number }
     }
 
     var date: Date
@@ -88,9 +86,11 @@ struct ShareCardContent {
     var song: Song?
     var artwork: UIImage?
     var dayColor: Color
-    var slots: [SlotLine] = []
+    /// 지도 템플릿: 미리 그린 경로 지도 · 다닌 곳
+    var map: UIImage?
+    var stops: [Stop] = []
 
-    static func make(entry: DayEntry, options: ShareOptions, artwork: UIImage?, photos: [SlotPhoto] = []) -> ShareCardContent {
+    static func make(entry: DayEntry, options: ShareOptions, artwork: UIImage?, map: UIImage? = nil) -> ShareCardContent {
         var content = ShareCardContent(
             date: entry.date,
             summary: entry.summary,
@@ -100,12 +100,10 @@ struct ShareCardContent {
             artwork: options.showsSong ? artwork : nil,
             dayColor: DayColor.color(for: entry)
         )
-        if options.showsSlots {
-            // 보여 줄 사진이 없는 시간대는 뺀다
-            content.slots = Slot.allCases.compactMap { slot in
-                let slotPhotos = photos.filter { $0.slot == slot }.prefix(ShareCardRenderer.maxPhotosPerSlot).map(\.image)
-                guard !slotPhotos.isEmpty else { return nil }
-                return SlotLine(slot: slot, time: entry.blocks(in: slot).first?.timeText, photos: Array(slotPhotos))
+        if options.template == .map {
+            content.map = map
+            content.stops = RouteStop.stops(for: entry).enumerated().map { i, stop in
+                Stop(number: i + 1, name: stop.name, time: stop.block?.timeText)
             }
         }
         return content
@@ -151,7 +149,10 @@ struct ShareCardView: View {
 
     var body: some View {
         Group {
-            fitted(top: story ? 62 : 20) { layout(density: $0) }
+            switch options.template {
+            case .simple: fitted(top: story ? 62 : 20) { layout(density: $0) }
+            case .map: fitted(top: story ? 62 : 20) { mapLayout(density: $0) }
+            }
         }
         .padding(.horizontal, story ? 20 : 18)
         .frame(width: options.size.canvas.width, height: options.size.canvas.height, alignment: .top)
@@ -179,7 +180,7 @@ struct ShareCardView: View {
             .padding(.bottom, story ? 20 : 14)
     }
 
-    // MARK: 하루 카드 + 시간대별 사진
+    // MARK: 심플: 요약 · 기분 · 날씨 · 음악
 
     /// density 0: 시안 그대로, 1 · 2: 내용이 넘치면 점점 촘촘하게
     private func layout(density: Int) -> some View {
@@ -214,82 +215,56 @@ struct ShareCardView: View {
                     }
                 }
             }
-            if !content.slots.isEmpty {
-                if story { timeline(rowHeight: [52, 42, 34][density]) } else { slotGrid(height: compact ? 78 : 92) }
-            }
         }
     }
 
-    /// 스토리: 시각 · 점 · 시간대 · 그 시간대 사진 (사진이 없으면 —)
-    private func timeline(rowHeight: CGFloat) -> some View {
-        VStack(spacing: 6) {
-            ForEach(content.slots) { line in
-                HStack(spacing: 0) {
-                    Text(line.time ?? "")
-                        .font(LVFont.mono(11)).foregroundStyle(Theme.ink2)
-                        .frame(width: 44, alignment: .leading)
-                    Circle()
-                        .fill(line.slot.ink)
-                        .frame(width: 12, height: 12)
-                        .overlay(Circle().stroke(background, lineWidth: 2))
-                    Text(line.slot.title)
-                        .font(LVFont.sans(12, .bold)).foregroundStyle(line.slot.ink)
-                        .padding(.leading, 10)
-                        .frame(width: 66, alignment: .leading)
-                    if line.photos.isEmpty {
-                        Text("—").font(LVFont.sans(13)).foregroundStyle(Theme.muted)
-                    } else {
-                        HStack(spacing: 5) {
-                            ForEach(line.photos.indices, id: \.self) { i in
-                                Image(uiImage: line.photos[i])
-                                    .resizable()
-                                    .scaledToFill()
-                                    .frame(width: rowHeight, height: rowHeight)
-                                    .clipShape(.rect(cornerRadius: 8))
-                                    .padding(2)
-                                    .background(Theme.card, in: .rect(cornerRadius: 10))
+    /// 지도: 날짜 + [경로 지도 · 요약 · (스토리) 다닌 곳 · 기분 · 날씨]
+    private func mapLayout(density: Int) -> some View {
+        VStack(spacing: story ? 14 : 10) {
+            if story { dateRow(size: 23) } else { dateRow(size: 18) }
+            card(radius: story ? 22 : 18, shadow: story ? Theme.ink.opacity(0.06) : .clear) {
+                if story {
+                    mapImage.frame(height: [200, 170, 140][density]).clipped()
+                    summaryBlock(pad: 16, top: 12, bottom: 10, label: 10, text: 14, lines: density == 0 ? 3 : 2)
+                    if !content.stops.isEmpty {
+                        Rectangle().fill(Theme.segment).frame(height: 1).padding(.horizontal, 16)
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(content.stops.prefix([5, 4, 3][density])) { stop in
+                                HStack(spacing: 8) {
+                                    Text("\(stop.number)")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 18, height: 18)
+                                        .background(Theme.accent, in: .circle)
+                                    Text(stop.name).font(LVFont.sans(12)).foregroundStyle(Theme.ink).lineLimit(1)
+                                    Spacer(minLength: 4)
+                                    if let time = stop.time {
+                                        Text(time).font(LVFont.mono(11)).foregroundStyle(Theme.muted)
+                                    }
+                                }
                             }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
                     }
-                    Spacer(minLength: 0)
+                    moodWeatherRow(vertical: 10, horizontal: 16, emoji: 22, caption: 10, value: 13)
+                } else {
+                    HStack(spacing: 0) {
+                        mapImage.frame(width: 150, height: 150).clipped()
+                        summaryBlock(pad: 14, top: 12, bottom: 10, label: 10, text: 13, lines: 5)
+                    }
+                    moodWeatherRow(vertical: 9, horizontal: 14, emoji: 20, caption: 10, value: 12)
                 }
-                .frame(height: rowHeight + 4)
             }
         }
-        .background(alignment: .topLeading) {
-            Rectangle()
-                .fill(Theme.border)
-                .frame(width: 2)
-                .padding(.vertical, (rowHeight + 4) / 2)
-                .offset(x: 49)
-        }
-        .padding(.horizontal, 4)
-        .padding(.top, 2)
     }
 
-    /// 피드: 다섯 칸, 칸마다 그 시간대 첫 사진
-    private func slotGrid(height: CGFloat) -> some View {
-        HStack(spacing: 4) {
-            ForEach(content.slots) { line in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(line.slot.shortTitle)
-                        .font(LVFont.sans(11, .bold)).foregroundStyle(line.slot.ink)
-                    if let photo = line.photos.first {
-                        // 칸 너비를 사진이 밀어내지 않게: 빈 틀 위에 채운다
-                        Color.clear
-                            .overlay { Image(uiImage: photo).resizable().scaledToFill() }
-                            .clipShape(.rect(cornerRadius: 7))
-                    } else {
-                        Text("—")
-                            .font(LVFont.sans(11)).foregroundStyle(Theme.muted)
-                        Spacer(minLength: 0)
-                    }
-                }
-                .padding(6)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .frame(height: height)
-                .background(line.slot.tint, in: .rect(cornerRadius: 10))
-            }
+    @ViewBuilder
+    private var mapImage: some View {
+        if let map = content.map {
+            Color.clear.overlay { Image(uiImage: map).resizable().scaledToFill() }
+        } else {
+            Theme.chip
         }
     }
 
@@ -438,37 +413,9 @@ enum ShareCardRenderer {
         return renderer.uiImage
     }
 
-        static let maxPhotosPerSlot = 3
-
-    /// 그날 사진을 미리 불러 둔다 (블록에 붙은 사진, 시간대별 시간순 최대 3장씩). 사진첩에 없으면 저장된 썸네일로
-    static func dayPhotos(for entry: DayEntry) async -> [ShareCardContent.SlotPhoto] {
-        var result: [ShareCardContent.SlotPhoto] = []
-        for slot in Slot.allCases {
-            let refs = entry.blocks(in: slot).flatMap(\.photos).sorted { $0.takenAt < $1.takenAt }
-            var count = 0
-            for photo in refs where count < maxPhotosPerSlot {
-                if let image = await PhotoLibrary.image(for: photo.localIdentifier, side: 360, exact: true) {
-                    result.append(.init(slot: slot, image: image)); count += 1
-                } else if let data = photo.thumbnail, let image = UIImage(data: data) {
-                    result.append(.init(slot: slot, image: image)); count += 1
-                }
-            }
-        }
-        #if DEBUG
-        // 시뮬레이터 확인용: 사진이 없으면 -LVFakeDayPhotos N장만큼 단색 자리 표시 (아침부터 한 장씩)
-        let fake = UserDefaults.standard.integer(forKey: "LVFakeDayPhotos")
-        if result.isEmpty, fake > 0 {
-            let colors: [UIColor] = [UIColor(Theme.placeBg), UIColor(Theme.foodBg), UIColor(Theme.personBg), UIColor(Theme.musicBg)]
-            result = (0..<fake).map { i in
-                let image = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 300)).image { context in
-                    colors[i % colors.count].setFill()
-                    context.fill(CGRect(x: 0, y: 0, width: 300, height: 300))
-                }
-                return .init(slot: Slot.allCases[i % Slot.allCases.count], image: image)
-            }
-        }
-        #endif
-        return result
+        /// 지도 템플릿용: 그날 다닌 곳을 지도 위에 그린다 (좌표 있는 장소가 없으면 nil → 지도 템플릿을 고를 수 없다)
+    static func dayMap(for entry: DayEntry) async -> UIImage? {
+        await TripCardRenderer.mapImage(stops: RouteStop.stops(for: entry))
     }
 
     /// 앨범아트를 미리 받는다 (ImageRenderer는 AsyncImage를 기다리지 않는다). 못 받으면 nil → 자리 표시
@@ -479,20 +426,18 @@ enum ShareCardRenderer {
 
     #if DEBUG
     /// 시뮬레이터 확인용: -LVShareCard all|story|feed →
-    /// /tmp/claude-501/share-out/에 기본 · 시간대 빼기 PNG를 쓴다
-    static func debugExport(entry: DayEntry, artwork: UIImage?, photos: [ShareCardContent.SlotPhoto]) {
+    /// /tmp/claude-501/share-out/에 심플 · 지도 PNG를 쓴다
+    static func debugExport(entry: DayEntry, artwork: UIImage?, map: UIImage?) {
         guard let arg = UserDefaults.standard.string(forKey: "LVShareCard")?.lowercased() else { return }
         let sizes = ShareSize.allCases.filter { arg == $0.rawValue || ![ShareSize.story.rawValue, ShareSize.feed.rawValue].contains(arg) }
         let dir = URL(fileURLWithPath: "/tmp/claude-501/share-out")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for size in sizes {
-            let base = ShareOptions(size: size)
-            var noSlots = base
-            noSlots.showsSlots = false
-            for (suffix, options) in [("", base), ("-noslots", noSlots)] {
-                let content = ShareCardContent.make(entry: entry, options: options, artwork: artwork, photos: photos)
+            for template in ShareTemplate.allCases where template == .simple || map != nil {
+                let options = ShareOptions(template: template, size: size)
+                let content = ShareCardContent.make(entry: entry, options: options, artwork: artwork, map: map)
                 guard let data = render(content, options: options)?.pngData() else { continue }
-                try? data.write(to: dir.appending(path: "card-\(size.rawValue)\(suffix).png"))
+                try? data.write(to: dir.appending(path: "card-\(template.rawValue)-\(size.rawValue).png"))
             }
         }
         print("LVShareCard: wrote to \(dir.path)")

@@ -15,7 +15,8 @@ struct ShareEditorSheet: View {
     @State private var options = ShareOptions()
     @State private var artwork: UIImage?
     @State private var artworkLoaded = false
-    @State private var photos: [ShareCardContent.SlotPhoto] = []
+    /// 그날 경로 지도 (좌표 있는 장소가 있을 때만 → 지도 템플릿)
+    @State private var map: UIImage?
     @State private var rendered: UIImage?
     @State private var toast: String?
     @State private var isSaving = false
@@ -25,6 +26,14 @@ struct ShareEditorSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     preview
+                    if map != nil {
+                        section("템플릿") {
+                            Picker("템플릿", selection: $options.template) {
+                                ForEach(ShareTemplate.allCases) { Text($0.title).tag($0) }
+                            }
+                            .pickerStyle(.segmented)
+                        }
+                    }
                     section("크기") {
                         Picker("크기", selection: $options.size) {
                             ForEach(ShareSize.allCases) { Text($0.title).tag($0) }
@@ -77,11 +86,11 @@ struct ShareEditorSheet: View {
         .task {
             await DayColor.fillIfNeeded(entry)
             artwork = await ShareCardRenderer.artwork(for: entry.song?.artworkURL)
-            photos = await ShareCardRenderer.dayPhotos(for: entry)
+            map = await ShareCardRenderer.dayMap(for: entry)
             artworkLoaded = true
             render()
             #if DEBUG
-            ShareCardRenderer.debugExport(entry: entry, artwork: artwork, photos: photos)
+            ShareCardRenderer.debugExport(entry: entry, artwork: artwork, map: map)
             #endif
         }
         .onChange(of: options) { render() }
@@ -89,7 +98,7 @@ struct ShareEditorSheet: View {
 
     private func render() {
         guard artworkLoaded else { return }
-        rendered = ShareCardRenderer.render(ShareCardContent.make(entry: entry, options: options, artwork: artwork, photos: photos), options: options)
+        rendered = ShareCardRenderer.render(ShareCardContent.make(entry: entry, options: options, artwork: artwork, map: map), options: options)
     }
 
     // MARK: - 미리보기
@@ -162,9 +171,8 @@ struct ShareEditorSheet: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], alignment: .leading, spacing: 8) {
             toggleChip("기분", "face.smiling", $options.showsMood)
             toggleChip("날씨", "cloud.sun", $options.showsWeather)
-            toggleChip("음악", "music.note", $options.showsSong)
-            if !photos.isEmpty {
-                toggleChip("시간대 사진", "clock", $options.showsSlots)
+            if options.template == .simple {
+                toggleChip("음악", "music.note", $options.showsSong)
             }
         }
     }
