@@ -49,7 +49,15 @@ struct TripCardContent {
     var peopleCount: Int
     var photoCount: Int
     /// A: 경로를 그린 지도 이미지 (좌표가 없으면 nil → 날짜 색 띠)
-    var map: UIImage?
+    var maps: [Int: UIImage] = [:]
+
+    /// 한 장에 3일씩
+    static let daysPerPage = 3
+    var pageCount: Int { max(1, (days.count + Self.daysPerPage - 1) / Self.daysPerPage) }
+
+    func days(onPage page: Int) -> [Day] {
+        Array(days.dropFirst(page * Self.daysPerPage).prefix(Self.daysPerPage))
+    }
 
     @MainActor
     static func make(trip: Trip, entries: [DayEntry]) -> TripCardContent {
@@ -88,6 +96,10 @@ struct TripCardView: View {
     let content: TripCardContent
     let style: TripCardStyle
     let size: ShareSize
+    /// 몇 번째 장 (0부터). 3일씩 나눈다
+    var page: Int = 0
+
+    private var pageDays: [TripCardContent.Day] { content.days(onPage: page) }
 
     private var story: Bool { size == .story }
     private var canvas: CGSize { size.canvas }
@@ -131,9 +143,15 @@ struct TripCardView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            Text("\(content.rangeText) · \(content.durationText)")
-                .font(LVFont.mono(story ? 12 : 11))
-                .foregroundStyle(Theme.ink2)
+            HStack {
+                Text("\(content.rangeText) · \(content.durationText)")
+                Spacer(minLength: 8)
+                if content.pageCount > 1 {
+                    Text("\(page + 1) / \(content.pageCount)")
+                }
+            }
+            .font(LVFont.mono(story ? 12 : 11))
+            .foregroundStyle(Theme.ink2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -145,19 +163,6 @@ struct TripCardView: View {
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(day.color, in: .rect(cornerRadius: 5))
-    }
-
-    /// 스토리 4일 · 피드 3일까지 (나머지는 "외 N일의 기록")
-    private var maxDays: Int { story ? 4 : 3 }
-
-    @ViewBuilder
-    private var moreDaysNote: some View {
-        if content.days.count > maxDays {
-            Text("외 \(content.days.count - maxDays)일의 기록")
-                .font(LVFont.sans(11))
-                .foregroundStyle(Theme.muted)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        }
     }
 
     /// 칸 폭에 맞춰 늘어나는 정사각 사진 (피드 B)
@@ -197,18 +202,18 @@ struct TripCardView: View {
             titleBlock
             VStack(alignment: .leading, spacing: 0) {
                 Group {
-                    if let map = content.map {
+                    if let map = content.maps[page] {
                         Color.clear.overlay { Image(uiImage: map).resizable().scaledToFill() }
                     } else {
-                        LinearGradient(colors: content.days.map(\.color).map { $0.opacity(0.25) } + [Color.white],
+                        LinearGradient(colors: pageDays.map(\.color).map { $0.opacity(0.25) } + [Color.white],
                                        startPoint: .topLeading, endPoint: .bottomTrailing)
                     }
                 }
                 // 날이 많으면 지도를 줄여 목록 자리를 낸다
-                .frame(height: story ? (content.days.count > 2 ? 180 : 230) : 150)
+                .frame(height: story ? 210 : 150)
                 .clipped()
                 VStack(alignment: .leading, spacing: story ? 10 : 6) {
-                    ForEach(content.days.prefix(maxDays)) { day in
+                    ForEach(pageDays) { day in
                         HStack(alignment: .top, spacing: 8) {
                             dayTag(day)
                             VStack(alignment: .leading, spacing: 2) {
@@ -218,7 +223,7 @@ struct TripCardView: View {
                                     .lineLimit(2)
                                     .minimumScaleFactor(0.85)
                                     .fixedSize(horizontal: false, vertical: true)
-                                if story, content.days.count <= 3, !day.places.isEmpty {
+                                if story, !day.places.isEmpty {
                                     Text(day.places.joined(separator: " · "))
                                         .font(LVFont.sans(11))
                                         .foregroundStyle(Theme.muted)
@@ -229,7 +234,6 @@ struct TripCardView: View {
                             if let mood = day.mood { Text(mood).font(.system(size: story ? 18 : 15)) }
                         }
                     }
-                    moreDaysNote
                 }
                 .padding(14)
             }
@@ -246,7 +250,7 @@ struct TripCardView: View {
             titleBlock
             if story {
                 VStack(spacing: 10) {
-                    ForEach(content.days.prefix(maxDays)) { day in
+                    ForEach(pageDays) { day in
                         HStack(spacing: 12) {
                             photoTile(day.photo, color: day.color, side: 84)
                             VStack(alignment: .leading, spacing: 5) {
@@ -274,11 +278,10 @@ struct TripCardView: View {
                             day.color.frame(width: 4).clipShape(.rect(cornerRadius: 2)).padding(.vertical, 14)
                         }
                     }
-                    moreDaysNote
                 }
             } else {
                 HStack(alignment: .top, spacing: 8) {
-                    ForEach(content.days.prefix(3)) { day in
+                    ForEach(pageDays) { day in
                         VStack(alignment: .leading, spacing: 6) {
                             flexiblePhoto(day.photo, color: day.color)
                             dayTag(day)
@@ -293,7 +296,6 @@ struct TripCardView: View {
                         .background(Color.white, in: .rect(cornerRadius: 14))
                     }
                 }
-                moreDaysNote
             }
         }
     }
@@ -303,8 +305,8 @@ struct TripCardView: View {
 
 enum TripCardRenderer {
     @MainActor
-    static func render(_ content: TripCardContent, style: TripCardStyle, size: ShareSize) -> UIImage? {
-        let renderer = ImageRenderer(content: TripCardView(content: content, style: style, size: size))
+    static func render(_ content: TripCardContent, style: TripCardStyle, size: ShareSize, page: Int = 0) -> UIImage? {
+        let renderer = ImageRenderer(content: TripCardView(content: content, style: style, size: size, page: page))
         renderer.scale = 3
         renderer.proposedSize = ProposedViewSize(size.canvas)
         renderer.isOpaque = true
@@ -328,10 +330,21 @@ enum TripCardRenderer {
         }
     }
 
-    /// A의 지도: 여행 경로를 지도 사진 위에 번호 핀 · 점선으로 그린다
+    /// 장마다 그 장의 날만 지도로 (A)
     @MainActor
-    static func loadMap(into content: inout TripCardContent, stops: [RouteStop]) async {
-        guard !stops.isEmpty else { return }
+    static func loadMaps(into content: inout TripCardContent, stops: [RouteStop]) async {
+        for page in 0..<content.pageCount {
+            let indices = Set(content.days(onPage: page).map(\.index))
+            if let image = await mapImage(stops: stops.filter { indices.contains($0.group) }) {
+                content.maps[page] = image
+            }
+        }
+    }
+
+    /// 경로를 지도 사진 위에 번호 핀 · 점선으로 그린다
+    @MainActor
+    static func mapImage(stops: [RouteStop]) async -> UIImage? {
+        guard !stops.isEmpty else { return nil }
         let coords = stops.map(\.coordinate)
         let lats = coords.map(\.latitude), lons = coords.map(\.longitude)
         let center = CLLocationCoordinate2D(latitude: (lats.min()! + lats.max()!) / 2, longitude: (lons.min()! + lons.max()!) / 2)
@@ -343,7 +356,7 @@ enum TripCardRenderer {
         options.scale = 3
         options.traitCollection = UITraitCollection(userInterfaceStyle: .light)
         options.pointOfInterestFilter = .excludingAll
-        guard let snapshot = try? await MKMapSnapshotter(options: options).start() else { return }
+        guard let snapshot = try? await MKMapSnapshotter(options: options).start() else { return nil }
         let image = UIGraphicsImageRenderer(size: options.size).image { context in
             snapshot.image.draw(at: .zero)
             let cg = context.cgContext
@@ -370,6 +383,6 @@ enum TripCardRenderer {
                 label.draw(at: CGPoint(x: point.x - size.width / 2, y: point.y - size.height / 2), withAttributes: attrs)
             }
         }
-        content.map = image
+        return image
     }
 }

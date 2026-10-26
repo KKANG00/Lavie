@@ -18,7 +18,8 @@ struct TripCardSheet: View {
     @State private var style: TripCardStyle = .a
     @State private var size: ShareSize = .story
     @State private var content: TripCardContent?
-    @State private var rendered: UIImage?
+    /// 장마다 한 이미지 (3일씩)
+    @State private var rendered: [UIImage] = []
     @State private var toast: String?
     @State private var isSaving = false
 
@@ -86,7 +87,7 @@ struct TripCardSheet: View {
         }
         .task {
             var made = TripCardContent.make(trip: trip, entries: entries)
-            await TripCardRenderer.loadMap(into: &made, stops: stops)
+            await TripCardRenderer.loadMaps(into: &made, stops: stops)
             await TripCardRenderer.loadPhotos(into: &made, entries: entries)
             content = made
             render()
@@ -100,20 +101,40 @@ struct TripCardSheet: View {
 
     private func render() {
         guard let content else { return }
-        rendered = TripCardRenderer.render(content, style: style, size: size)
+        rendered = (0..<content.pageCount).compactMap { TripCardRenderer.render(content, style: style, size: size, page: $0) }
     }
 
     private var preview: some View {
-        Group {
-            if let rendered {
-                Image(uiImage: rendered).resizable().scaledToFit()
+        VStack(spacing: 8) {
+            if rendered.isEmpty {
+                Theme.chip.overlay(ProgressView())
+                    .aspectRatio(size.canvas, contentMode: .fit)
+                    .frame(height: size == .story ? 400 : 300)
+                    .clipShape(.rect(cornerRadius: 14))
             } else {
-                Theme.chip.overlay(ProgressView()).aspectRatio(size.canvas, contentMode: .fit)
+                // 여러 장이면 옆으로 넘겨 본다
+                ScrollView(.horizontal) {
+                    HStack(spacing: 12) {
+                        ForEach(rendered.indices, id: \.self) { i in
+                            Image(uiImage: rendered[i])
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: size == .story ? 400 : 300)
+                                .clipShape(.rect(cornerRadius: 14))
+                                .shadow(color: Theme.ink.opacity(0.10), radius: 10, y: 5)
+                        }
+                    }
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollIndicators(.hidden)
+                if rendered.count > 1 {
+                    Text("3일씩 \(rendered.count)장 · 옆으로 넘겨 보세요")
+                        .font(LVFont.sans(12))
+                        .foregroundStyle(Theme.muted)
+                }
             }
         }
-        .frame(height: size == .story ? 400 : 300)
-        .clipShape(.rect(cornerRadius: 14))
-        .shadow(color: Theme.ink.opacity(0.10), radius: 12, y: 6)
         .frame(maxWidth: .infinity)
         .accessibilityLabel("여행 카드 미리보기")
     }
@@ -135,9 +156,9 @@ struct TripCardSheet: View {
                     .background(Theme.card, in: .capsule)
                     .overlay(Capsule().stroke(Theme.border))
             }
-            .disabled(rendered == nil || isSaving)
-            if let rendered {
-                ShareLink(item: Image(uiImage: rendered), preview: SharePreview(trip.title, image: Image(uiImage: rendered))) {
+            .disabled(rendered.isEmpty || isSaving)
+            if !rendered.isEmpty {
+                ShareLink(items: rendered.map { Image(uiImage: $0) }) { SharePreview(trip.title, image: $0) } label: {
                     Label("공유하기", systemImage: "square.and.arrow.up")
                         .font(LVFont.sans(15, .semibold))
                         .foregroundStyle(Theme.onInk)
@@ -152,7 +173,7 @@ struct TripCardSheet: View {
     }
 
     private func save() {
-        guard let rendered else { return }
+        guard !rendered.isEmpty else { return }
         isSaving = true
         Task {
             defer { isSaving = false }
@@ -163,9 +184,9 @@ struct TripCardSheet: View {
             }
             do {
                 try await PHPhotoLibrary.shared().performChanges {
-                    PHAssetCreationRequest.creationRequestForAsset(from: rendered)
+                    for image in rendered { PHAssetCreationRequest.creationRequestForAsset(from: image) }
                 }
-                toast = "사진첩에 저장했어요"
+                toast = rendered.count > 1 ? "\(rendered.count)장을 사진첩에 저장했어요" : "사진첩에 저장했어요"
             } catch {
                 toast = "사진첩에 저장하지 못했어요"
             }
@@ -180,8 +201,10 @@ struct TripCardSheet: View {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for style in TripCardStyle.allCases {
             for size in ShareSize.allCases {
-                guard let data = TripCardRenderer.render(content, style: style, size: size)?.pngData() else { continue }
-                try? data.write(to: dir.appending(path: "\(style.rawValue)-\(size.rawValue).png"))
+                for page in 0..<content.pageCount {
+                    guard let data = TripCardRenderer.render(content, style: style, size: size, page: page)?.pngData() else { continue }
+                    try? data.write(to: dir.appending(path: "\(style.rawValue)-\(size.rawValue)-\(page + 1).png"))
+                }
             }
         }
     }
