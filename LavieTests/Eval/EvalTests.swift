@@ -139,7 +139,7 @@ struct EvalTests {
                                   "실패 \(grade.failures.joined(separator: " / "))",
                                   "── 블록"]
                                  + entry.orderedBlocks.enumerated().map { DayContext.line(id: "\($0.offset + 1)", block: $0.element) }
-                                 + ["── RAW", raw]).joined(separator: "\n")
+                                 + ["── 사용량 (캐시 확인용)", usage, "── RAW", raw]).joined(separator: "\n")
         } catch {
             result.error = String(describing: error)
             result.transcript = "실패: \(error)\n── 마지막 RAW\n\(lastRaw.value)"
