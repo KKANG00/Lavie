@@ -153,6 +153,9 @@ struct SettingsScreen: View {
                         Text("연결 끊김").tag("offline")
                         Text("상한 도달").tag("capped")
                     }
+                    Button("예시 여행 넣기 (여행 카드 확인용)") {
+                        SampleData.seedSampleTrip(into: modelContext)
+                    }
                     Toggle("정리 상한 끄기", isOn: $quotaOff)
                     LabeledContent("오늘 정리 횟수", value: "\(OrganizeQuota.shared.usedToday) / \(OrganizeQuota.shared.dailyLimit)")
                     Button("오늘 정리 횟수 초기화") { OrganizeQuota.shared.resetToday() }

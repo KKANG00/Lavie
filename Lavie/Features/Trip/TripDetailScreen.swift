@@ -14,6 +14,8 @@ struct TripDetailScreen: View {
     @State private var showEdit = false
     @State private var showMap = false
     @State private var visibleDays: Set<Int> = []
+    @State private var showTripCard = false
+    @State private var showPlus = false
     @Environment(\.isSpread) private var isSpread
 
     /// 여행 기간이 편집으로 바뀔 수 있어 메모리에서 거른다 (데이터가 작음)
@@ -47,8 +49,46 @@ struct TripDetailScreen: View {
         }
         .sheet(isPresented: $showEdit) { TripEditSheet(trip: trip, defaultStart: trip.startDate) }
         .sheet(isPresented: $showMap) { RouteMapSheet(title: trip.title, stops: stops) }
+        .sheet(isPresented: $showTripCard) { TripCardSheet(trip: trip, entries: entries, stops: stops) }
+        .sheet(isPresented: $showPlus) { PlusSheet(origin: .settings) { showTripCard = true } }
+        // 오른쪽 아래 더 보기: 여행 카드 (라비 플러스)
+        .overlay(alignment: .bottomTrailing) {
+            if !entries.isEmpty {
+                Menu {
+                    Button {
+                        openTripCard()
+                    } label: {
+                        Label("여행 카드 만들기 (라비 플러스)", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(Theme.ink)
+                        .frame(width: 54, height: 54)
+                        .background(Theme.card, in: .circle)
+                        .overlay(Circle().stroke(Theme.border))
+                        .shadow(color: Theme.ink.opacity(0.08), radius: 8, y: 4)
+                }
+                .accessibilityLabel("더 보기")
+                .padding(.trailing, 16)
+                .padding(.bottom, 12)
+            }
+        }
         // 좌표 없는 장소를 사진 위치 · 지도 검색으로 뒤에서 채운다 (예전 기록 포함)
         .task(id: entries.count) { PlaceLocator.shared.enqueue(entries) }
+        #if DEBUG
+        // 시뮬레이터 확인용: -LVTripCard YES → 여행 카드를 바로 열고 PNG로 내보낸다
+        .task { if UserDefaults.standard.bool(forKey: "LVTripCard"), !entries.isEmpty { showTripCard = true } }
+        #endif
+    }
+
+    /// 라비 플러스면 바로 만들고, 아니면 구독 안내 (개발 빌드는 확인용으로 바로 연다)
+    private func openTripCard() {
+        #if DEBUG
+        showTripCard = true
+        #else
+        if PlusStore.shared.isPlus { showTripCard = true } else { showPlus = true }
+        #endif
     }
 
     // MARK: - Layout
