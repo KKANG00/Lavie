@@ -46,7 +46,7 @@ struct EmptyDayView: View {
                     .accessibilityAddTraits(.isHeader)
                 // 그날의 작은 질문(날마다 바뀜) + 칸을 보라는 안내
                 Text(isFirstRecord
-                     ? "생각나는 대로 적으면 아래 칸에 나눠 정리해 드려요."
+                     ? "생각나는 대로 이야기하면, 라비가 아래 칸에 나눠 정리해요."
                      : DayQuestions.question(for: date, recordedDays: DayQuestions.starterUntilDays).replacingOccurrences(of: "\n", with: " ") + "\n아래 칸을 보며 떠올려 보세요.")
                     .font(LVFont.sans(14))
                     .foregroundStyle(Theme.ink2)

@@ -324,7 +324,7 @@ private struct DemoFrame: View {
     private var caption: String {
         if isStatic { return "쓴 글이 이렇게 정리돼요" }
         if t >= 6850 { return "하루요약 · 기분 · 날씨까지 채워져요" }
-        if t >= 5100 { return "아침부터 밤까지 칸이 채워지고" }
+        if t >= 5100 { return "라비가 아침부터 밤까지 나눠 담고" }
         if t >= 4600 { return "하루 정리하기를 누르면" }
         if t >= 3850 { return "장소 · 음식 · 사람이 표시되고" }
         return "오늘 있었던 일을 편하게 쓰면"

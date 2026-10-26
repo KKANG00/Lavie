@@ -59,7 +59,7 @@ struct OnboardingFlow: View {
                 }
                 .accessibilityHidden(true)
                 VStack(spacing: 10) {
-                    Text("쓰기만 하면\n하루가 정리돼요")
+                    Text("생각나는 대로 쓰기만 하면\n하루가 정리돼요")
                         .font(LVFont.sans(26, .bold))
                         .foregroundStyle(Theme.ink)
                         .lineSpacing(3)

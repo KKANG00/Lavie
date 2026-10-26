@@ -13,7 +13,7 @@ struct FirstRecordTip: Tip {
     @Parameter static var onboardingDone: Bool = false
 
     var title: Text { Text("여기를 눌러 첫 하루를 남겨 보세요") }
-    var message: Text? { Text("글로 쓰기가 기본이에요. 말하기로 바꿀 수도 있어요.") }
+    var message: Text? { Text("친구한테 말하듯 쓰거나 말하면 돼요.") }
     var image: Image? { Image(systemName: "square.and.pencil") }
     /// 온보딩 바로 다음이라 하루 한 번 제한을 받지 않는다
     var options: [any TipOption] { [Tip.IgnoresDisplayFrequency(true), Tip.MaxDisplayCount(1)] }

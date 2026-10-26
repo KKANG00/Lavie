@@ -488,7 +488,7 @@ private struct UnorganizedRecord: View {
             Text("정리해 볼까요?")
                 .font(LVFont.sans(18, .bold))
                 .foregroundStyle(Theme.ink)
-            Text("방금 쓴 글을 아침부터 밤까지 다섯 칸에 나누고, 하루요약도 써 드려요.")
+            Text("방금 쓴 글을 라비가 아침부터 밤까지 나누고, 하루요약도 써 드려요.")
                 .font(LVFont.sans(14))
                 .foregroundStyle(Theme.ink2)
                 .lineSpacing(5)

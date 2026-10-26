@@ -227,7 +227,7 @@ struct RecordScreen: View {
                     detectedChips
                     dayPhotoGrid
                     if !hasMemoryHints {
-                        Text("이날 일정 · 사진이 여기에 보여요.\n보면서 말하면 하루가 더 잘 떠올라요.")
+                        Text("이날 일정 · 사진이 여기에 보여요.\n보면서 이야기하면 하루가 더 잘 떠올라요.")
                             .font(LVFont.sans(14))
                             .foregroundStyle(Theme.muted)
                     }
@@ -427,6 +427,11 @@ struct RecordScreen: View {
                                 .allowsHitTesting(false)
                         }
                     }
+                if mode == .text {
+                    Text("순서나 맞춤법은 신경 쓰지 마세요. 정리는 라비가 해요.")
+                        .font(LVFont.sans(12))
+                        .foregroundStyle(Theme.muted)
+                }
             } else if case .preparing(let message) = recorder.phase {
                 Spacer()
                 VStack(spacing: 10) {
@@ -439,7 +444,7 @@ struct RecordScreen: View {
                 Spacer()
             } else if transcript.isEmpty {
                 Spacer()
-                Text("아래 버튼을 누르고\n오늘 있었던 일을 편하게 말해 보세요")
+                Text("아래 버튼을 누르고\n친구한테 얘기하듯 말해 보세요")
                     .font(LVFont.sans(15))
                     .foregroundStyle(Theme.muted)
                     .multilineTextAlignment(.center)
