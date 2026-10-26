@@ -62,6 +62,7 @@ struct SettingsScreen: View {
                     Text("다음 정리부터 이 말투로 요약해요. 이미 있는 요약은 그대로예요.")
                 }
 
+                if PlusStore.isOffered {
                 Section {
                     if plus.isPlus {
                         LabeledContent("라비 플러스", value: "이용 중")
@@ -76,6 +77,7 @@ struct SettingsScreen: View {
                     }
                 } footer: {
                     Text("무료는 하루 \(OrganizeQuota.freeLimit)번 정리할 수 있어요.")
+                }
                 }
 
                 Section {

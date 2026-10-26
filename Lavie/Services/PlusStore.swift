@@ -16,6 +16,16 @@ final class PlusStore {
     static let shared = PlusStore()
 
     static let productID = "com.kkang.lavie.app.plus.monthly"
+
+    /// 라비 플러스를 앱에 보여 줄지. 사업자 등록 · 유료 앱 계약 전까지 false (코드는 두고 화면만 숨긴다)
+    /// 켜면: 설정 › 라비 플러스 · 한도 시트 · "라비 플러스로 지금 정리" · 여행 카드 무료 1회 제한(할 일)
+    static var isOffered: Bool {
+        #if DEBUG
+        // 개발용: -LVPlusOffered YES 로 구독 화면을 켜서 확인
+        if UserDefaults.standard.bool(forKey: "LVPlusOffered") { return true }
+        #endif
+        return false
+    }
     /// 마지막으로 확인한 구독 상태 (앱을 켜자마자 쓰려고 남겨 둔다. 실제 판단은 Apple 거래 기록)
     private static let cacheKey = "plusActive"
 

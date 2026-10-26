@@ -58,7 +58,7 @@ struct TripDetailScreen: View {
                     Button {
                         openTripCard()
                     } label: {
-                        Label("여행 카드 만들기 (라비 플러스)", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                        Label(PlusStore.isOffered ? "여행 카드 만들기 (라비 플러스)" : "여행 카드 만들기", systemImage: "rectangle.portrait.on.rectangle.portrait")
                     }
                 } label: {
                     Image(systemName: "ellipsis")
@@ -82,13 +82,9 @@ struct TripDetailScreen: View {
         #endif
     }
 
-    /// 라비 플러스면 바로 만들고, 아니면 구독 안내 (개발 빌드는 확인용으로 바로 연다)
+    /// 지금은 누구나 연다. 라비 플러스를 켜면(PlusStore.isOffered) 구독자 전용 (무료는 1회 — 할 일)
     private func openTripCard() {
-        #if DEBUG
-        showTripCard = true
-        #else
-        if PlusStore.shared.isPlus { showTripCard = true } else { showPlus = true }
-        #endif
+        if !PlusStore.isOffered || PlusStore.shared.isPlus { showTripCard = true } else { showPlus = true }
     }
 
     // MARK: - Layout

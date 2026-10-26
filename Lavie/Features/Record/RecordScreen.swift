@@ -709,7 +709,7 @@ struct RecordScreen: View {
 
     /// 무료 정리를 다 썼으면 저장 전에 라비 플러스를 한 번 보여 준다 ("내일 정리할게요"면 그대로 저장)
     private func organize() {
-        if waitsForQuota, !quota.isPlusUser, !plusOffered {
+        if PlusStore.isOffered, waitsForQuota, !quota.isPlusUser, !plusOffered {
             plusOffered = true
             showPlus = true
             return

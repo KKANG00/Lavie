@@ -411,7 +411,7 @@ private struct QuotaRecordCard: View {
                     .font(LVFont.sans(12))
                     .foregroundStyle(Theme.muted)
                 Spacer(minLength: 8)
-                if !PlusStore.shared.isPlus {
+                if PlusStore.isOffered, !PlusStore.shared.isPlus {
                     Button("라비 플러스로 지금 정리") { showPlus = true }
                         .font(LVFont.sans(13, .semibold))
                         .foregroundStyle(Theme.accent)
