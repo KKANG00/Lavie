@@ -150,7 +150,7 @@ struct TripsEmptyIntro: View {
 
     var body: some View {
         VStack(spacing: 18) {
-            TripPinsArt().frame(width: 220, height: 130)
+            TripPinsArt().frame(width: 200, height: 150)
             VStack(spacing: 8) {
                 Text("며칠의 기록을\n하나의 여행으로 묶어 보세요")
                     .font(LVFont.sans(20, .bold))
@@ -168,22 +168,35 @@ struct TripsEmptyIntro: View {
     }
 }
 
-/// 1 · 2 · 3일 핀을 점선으로 이은 그림
+/// 지도 카드 위 1 · 2 · 3일 핀을 점선으로 이은 그림 (디자인 200 × 150 기준)
 private struct TripPinsArt: View {
+    private static let green = Color(light: 0xEDF5EF, dark: 0x1F2D24)
+
     var body: some View {
         Canvas { context, size in
-            let points = [CGPoint(x: size.width * 0.15, y: size.height * 0.7),
-                          CGPoint(x: size.width * 0.5, y: size.height * 0.3),
-                          CGPoint(x: size.width * 0.85, y: size.height * 0.6)]
-            var path = Path()
-            path.move(to: points[0])
-            path.addQuadCurve(to: points[1], control: CGPoint(x: size.width * 0.25, y: size.height * 0.2))
-            path.addQuadCurve(to: points[2], control: CGPoint(x: size.width * 0.75, y: size.height * 0.05))
-            context.stroke(path, with: .color(Theme.ink.opacity(0.5)), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [2, 7]))
-            for (i, point) in points.enumerated() {
-                let rect = CGRect(x: point.x - 14, y: point.y - 14, width: 28, height: 28)
-                context.fill(Path(ellipseIn: rect), with: .color(Theme.dayColor(i)))
-                context.draw(Text("\(i + 1)").font(.system(size: 13, weight: .bold)).foregroundStyle(.white), at: point)
+            let scale = min(size.width / 200, size.height / 150)
+            context.translateBy(x: (size.width - 200 * scale) / 2, y: (size.height - 150 * scale) / 2)
+            context.scaleBy(x: scale, y: scale)
+            let card = Path(roundedRect: CGRect(x: 10, y: 14, width: 180, height: 122), cornerRadius: 18)
+            context.fill(card, with: .color(Theme.card))
+            var river = Path()
+            river.move(to: CGPoint(x: 10, y: 92))
+            river.addCurve(to: CGPoint(x: 120, y: 88), control1: CGPoint(x: 50, y: 80), control2: CGPoint(x: 80, y: 104))
+            river.addCurve(to: CGPoint(x: 190, y: 80), control1: CGPoint(x: 160, y: 72), control2: CGPoint(x: 170, y: 70))
+            context.drawLayer { layer in
+                layer.clip(to: card)
+                layer.stroke(river, with: .color(Self.green), lineWidth: 18)
+            }
+            context.stroke(card, with: .color(Theme.border), lineWidth: 1)
+            var route = Path()
+            route.move(to: CGPoint(x: 44, y: 104))
+            route.addCurve(to: CGPoint(x: 128, y: 64), control1: CGPoint(x: 70, y: 60), control2: CGPoint(x: 100, y: 110))
+            route.addCurve(to: CGPoint(x: 160, y: 46), control1: CGPoint(x: 156, y: 18), control2: CGPoint(x: 160, y: 50))
+            context.stroke(route, with: .color(Theme.ink), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 6]))
+            let pins = [CGPoint(x: 44, y: 104), CGPoint(x: 100, y: 86), CGPoint(x: 160, y: 46)]
+            for (i, point) in pins.enumerated() {
+                context.fill(Path(ellipseIn: CGRect(x: point.x - 10, y: point.y - 10, width: 20, height: 20)), with: .color(Theme.dayColor(i)))
+                context.draw(Text("\(i + 1)").font(LVFont.mono(11)).foregroundStyle(.white), at: point)
             }
         }
         .accessibilityHidden(true)
