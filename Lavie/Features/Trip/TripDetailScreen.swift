@@ -58,7 +58,7 @@ struct TripDetailScreen: View {
                     Button {
                         openTripCard()
                     } label: {
-                        Label(PlusStore.isOffered ? "여행 카드 만들기 (라비 플러스)" : "여행 카드 만들기", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                        Label(PlusStore.isOffered ? "여행 카드 만들기 (라비 플러스)" : "여행 카드 만들기 (베타)", systemImage: "rectangle.portrait.on.rectangle.portrait")
                     }
                 } label: {
                     Image(systemName: "ellipsis")

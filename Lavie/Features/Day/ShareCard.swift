@@ -209,9 +209,9 @@ struct ShareCardView: View {
                 }
                 if let song = content.song {
                     if story {
-                        songRow(song, side: compact ? 48 : 60, title: 15, padV: compact ? 10 : 12, padH: 18)
+                        songBlock(song, side: [120, 100, 84][density], title: 16, pad: [18, 14, 12][density], gap: [10, 8, 6][density])
                     } else {
-                        songRow(song, side: compact ? 40 : 46, title: 14, padV: compact ? 8 : 10, padH: 16, compact: true)
+                        songBlock(song, side: [96, 80, 64][density], title: 15, pad: [14, 12, 10][density], gap: [8, 6, 5][density])
                     }
                 }
             }
@@ -347,25 +347,23 @@ struct ShareCardView: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// 가로: 앨범 + 제목
-    private func songRow(_ song: Song, side: CGFloat, title: CGFloat, padV: CGFloat, padH: CGFloat, compact: Bool = false) -> some View {
-        HStack(spacing: compact ? 12 : 14) {
+    /// 하루 보기의 오늘의 음악처럼: 가운데 LP 앨범 + 제목 · 가수 (그날의 색 바탕)
+    private func songBlock(_ song: Song, side: CGFloat, title: CGFloat, pad: CGFloat, gap: CGFloat) -> some View {
+        VStack(spacing: gap) {
+            Text("오늘의 음악").font(LVFont.sans(10)).tracking(2).foregroundStyle(Theme.ink2)
             ShareAlbumArt(image: content.artwork, side: side)
-            VStack(alignment: .leading, spacing: compact ? 0 : 2) {
-                if !compact {
-                    Text("오늘의 음악").font(LVFont.sans(10)).tracking(2).foregroundStyle(Theme.ink2)
-                }
+            VStack(spacing: 1) {
                 Text(song.title).font(LVFont.sans(title, .bold)).foregroundStyle(Theme.ink)
-                let artist = compact ? [song.artist, "오늘의 음악"].compactMap { $0 }.joined(separator: " · ") : song.artist
-                if let artist {
-                    Text(artist).font(LVFont.sans(compact ? 11 : 12)).foregroundStyle(Theme.ink2)
+                if let artist = song.artist {
+                    Text(artist).font(LVFont.sans(12)).foregroundStyle(Theme.ink2)
                 }
             }
+            .multilineTextAlignment(.center)
             .lineLimit(1)
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, padH)
-        .padding(.vertical, padV)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 14)
+        .padding(.vertical, pad)
         .background(content.dayColor)
     }
 }

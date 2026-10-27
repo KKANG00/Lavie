@@ -64,6 +64,7 @@ struct TripCardSheet: View {
                 ToolbarItem(placement: .principal) {
                     HStack(spacing: 6) {
                         Text("여행 카드").font(LVFont.sans(16, .semibold))
+                        BetaBadge()
                         if PlusStore.isOffered { PlusBadge() }
                     }
                     .accessibilityElement(children: .combine)
