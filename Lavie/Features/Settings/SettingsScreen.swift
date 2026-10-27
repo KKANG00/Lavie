@@ -41,6 +41,9 @@ struct SettingsScreen: View {
     @State private var plus = PlusStore.shared
     @State private var showPlus = false
     @State private var showManage = false
+    /// 베타 기간용: 버전을 10번 누르면 오늘 정리 횟수를 0으로
+    @State private var versionTaps = 0
+    @State private var quotaResetDone = false
     private var sync: CloudSync { .shared }
 
     var body: some View {
@@ -192,7 +195,11 @@ struct SettingsScreen: View {
                             Label("의견 보내기", systemImage: "envelope")
                         }
                     }
-                    LabeledContent("버전", value: Self.versionText)
+                    LabeledContent("버전", value: quotaResetDone ? "오늘 정리 횟수 초기화됨" : Self.versionText)
+                        .contentShape(.rect)
+                        .onTapGesture(perform: tapVersion)
+                        .accessibilityIdentifier("settings.version")
+                        .sensoryFeedback(.success, trigger: quotaResetDone) { _, done in done }
                 } footer: {
                     Text("의견은 \(Self.feedbackEmail)로 메일이 가요. 쓴 기록은 같이 보내지 않아요.")
                 }
@@ -253,6 +260,18 @@ struct SettingsScreen: View {
     }
 
     static let feedbackEmail = "wldn7238@gmail.com"
+
+    private func tapVersion() {
+        versionTaps += 1
+        guard versionTaps >= 10 else { return }
+        versionTaps = 0
+        OrganizeQuota.shared.resetToday()
+        quotaResetDone = true
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            quotaResetDone = false
+        }
+    }
 
     static var versionText: String {
         let info = Bundle.main.infoDictionary
