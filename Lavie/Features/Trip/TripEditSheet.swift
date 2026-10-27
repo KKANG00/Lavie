@@ -12,6 +12,8 @@ import SwiftUI
 struct TripEditSheet: View {
     let trip: Trip?
     let defaultStart: Date
+    /// 여행을 지운 뒤 (상세 화면이 목록으로 돌아가도록)
+    var onDelete: (() -> Void)?
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -81,6 +83,7 @@ struct TripEditSheet: View {
             .confirmationDialog("이 여행을 삭제할까요?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("삭제", role: .destructive) {
                     if let trip { modelContext.delete(trip) }
+                    onDelete?()
                     dismiss()
                 }
             }

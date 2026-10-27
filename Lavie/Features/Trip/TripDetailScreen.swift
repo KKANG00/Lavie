@@ -16,7 +16,9 @@ struct TripDetailScreen: View {
     @State private var visibleDays: Set<Int> = []
     @State private var showTripCard = false
     @State private var showPlus = false
+    @State private var deleted = false
     @Environment(\.isSpread) private var isSpread
+    @Environment(\.dismiss) private var dismiss
 
     /// 여행 기간이 편집으로 바뀔 수 있어 메모리에서 거른다 (데이터가 작음)
     private var entries: [DayEntry] {
@@ -47,7 +49,10 @@ struct TripDetailScreen: View {
                 Button("편집") { showEdit = true }
             }
         }
-        .sheet(isPresented: $showEdit) { TripEditSheet(trip: trip, defaultStart: trip.startDate) }
+        // 여행을 지우면 편집 시트가 닫힌 뒤 목록으로 돌아간다
+        .sheet(isPresented: $showEdit, onDismiss: { if deleted { dismiss() } }) {
+            TripEditSheet(trip: trip, defaultStart: trip.startDate) { deleted = true }
+        }
         .sheet(isPresented: $showMap) { RouteMapSheet(title: trip.title, stops: stops) }
         .sheet(isPresented: $showTripCard) { TripCardSheet(trip: trip, entries: entries, stops: stops) }
         .sheet(isPresented: $showPlus) { PlusSheet(origin: .settings) { showTripCard = true } }
