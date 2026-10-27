@@ -150,7 +150,7 @@ struct ShareCardView: View {
     var body: some View {
         Group {
             switch options.template {
-            case .simple: fitted(top: story ? 62 : 20) { layout(density: $0) }
+            case .simple: fitted(top: story ? 62 : 40) { layout(density: $0) }
             case .map: fitted(top: story ? 62 : 20) { mapLayout(density: $0) }
             }
         }
@@ -211,10 +211,14 @@ struct ShareCardView: View {
                     if story {
                         songBlock(song, side: [120, 100, 84][density], title: 16, pad: [18, 14, 12][density], gap: [10, 8, 6][density])
                     } else {
-                        songBlock(song, side: [96, 80, 64][density], title: 15, pad: [14, 12, 10][density], gap: [8, 6, 5][density])
+                        // 피드: 남은 높이를 음악 칸이 채운다
+                        songBlock(song, side: [132, 108, 84][density], title: 16, pad: [14, 12, 10][density], gap: [10, 8, 6][density])
+                            .frame(maxHeight: .infinity)
+                            .background(content.dayColor)
                     }
                 }
             }
+            .frame(maxHeight: !story && content.song != nil ? .infinity : nil, alignment: .top)
         }
     }
 
