@@ -21,6 +21,8 @@ struct LavieApp: App {
         if UserDefaults.standard.bool(forKey: "LVHideTips") { Tips.hideAllTipsForTesting() }
         // 기기 확인용: -LVInitCloudKitSchema YES → CloudKit development 스키마를 모든 필드로 만든다
         CloudKitSchemaInit.runIfRequested()
+        // 기기 확인용: -LVAttestProbe YES → App Attest 단계별 결과를 콘솔에
+        AttestProbe.runIfRequested()
         #endif
         // 팁은 하루에 하나씩 (첫 기록 팁은 예외)
         try? Tips.configure([.displayFrequency(.daily)])
