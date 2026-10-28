@@ -123,7 +123,7 @@ struct EmptyDayView: View {
         let events = calendar.access == .granted && showCalendarReminders ? calendar.reminders.filter { $0.start == nil } : []
         if !events.isEmpty {
             HStack(spacing: 8) {
-                Text("\(date.isToday ? "오늘" : "이날") 종일 일정")
+                Text("\(date.isToday ? "오늘" : "이날") 일정")
                     .font(LVFont.sans(13))
                     .foregroundStyle(Theme.muted)
                     .fixedSize()
