@@ -122,27 +122,28 @@ struct EmptyDayView: View {
     private var allDayEvents: some View {
         let events = calendar.access == .granted && showCalendarReminders ? calendar.reminders.filter { $0.start == nil } : []
         if !events.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
                 Text("\(date.isToday ? "오늘" : "이날") 종일 일정")
                     .font(LVFont.sans(13))
                     .foregroundStyle(Theme.muted)
-                FlowLayout(spacing: 6) {
-                    ForEach(events) { event in
-                        HStack(spacing: 6) {
-                            Image(systemName: "calendar")
-                                .font(.system(size: 11, weight: .bold))
+                    .fixedSize()
+                // 칸 속 일정 칩과 같은 모양, 한 줄
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(events) { event in
                             Text(event.title)
-                                .font(LVFont.sans(13, .medium))
+                                .font(LVFont.sans(12))
+                                .foregroundStyle(Theme.ink2)
                                 .lineLimit(1)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Theme.card, in: .rect(cornerRadius: 6))
+                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Theme.border))
+                                .accessibilityLabel("종일 일정 \(event.title)")
                         }
-                        .foregroundStyle(Theme.ink)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 36)
-                        .background(Theme.card, in: .capsule)
-                        .overlay(Capsule().stroke(Theme.border))
-                        .accessibilityLabel("종일 일정 \(event.title)")
                     }
                 }
+                .scrollIndicators(.hidden)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
