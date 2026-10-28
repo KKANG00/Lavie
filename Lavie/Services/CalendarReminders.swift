@@ -54,6 +54,20 @@ final class CalendarReminders {
 
     /// 그 날짜의 일정. 종일 일정 먼저, 그다음 시작 시간 순
     func load(for date: Date) {
+        #if DEBUG
+        // 시뮬레이터 확인용: -LVFakeEvents YES → 종일 2개 + 시간 일정 2개 (권한 없이)
+        if UserDefaults.standard.bool(forKey: "LVFakeEvents") {
+            access = .granted
+            let at = { (h: Int) in date.startOfDay.addingTimeInterval(TimeInterval(h * 3600)) }
+            reminders = [
+                CalendarReminder(id: "f1", title: "친구 생일", start: nil),
+                CalendarReminder(id: "f2", title: "연차", start: nil),
+                CalendarReminder(id: "f3", title: "치과", start: at(10)),
+                CalendarReminder(id: "f4", title: "저녁 약속", start: at(19)),
+            ]
+            return
+        }
+        #endif
         guard access == .granted else { reminders = []; return }
         let start = date.startOfDay
         let predicate = store.predicateForEvents(withStart: start, end: start.adding(days: 1), calendars: nil)

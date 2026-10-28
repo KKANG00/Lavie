@@ -62,6 +62,7 @@ struct EmptyDayView: View {
                 }
             }
 
+            allDayEvents
             permissionChips
         }
         .padding(.bottom, 24)
@@ -114,6 +115,37 @@ struct EmptyDayView: View {
             RoundedRectangle(cornerRadius: 14)
                 .stroke(isActive ? slot.ink : slot.ink.opacity(0.33), style: StrokeStyle(lineWidth: isActive ? 1.5 : 1, dash: isActive ? [] : [4, 3]))
         )
+    }
+
+    /// 시간이 없는 종일 일정은 칸에 못 넣어서 다섯 칸 아래에 칩으로 (기록하기 화면의 일정 칩 모양)
+    @ViewBuilder
+    private var allDayEvents: some View {
+        let events = calendar.access == .granted && showCalendarReminders ? calendar.reminders.filter { $0.start == nil } : []
+        if !events.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(date.isToday ? "오늘" : "이날") 종일 일정")
+                    .font(LVFont.sans(13))
+                    .foregroundStyle(Theme.muted)
+                FlowLayout(spacing: 6) {
+                    ForEach(events) { event in
+                        HStack(spacing: 6) {
+                            Image(systemName: "calendar")
+                                .font(.system(size: 11, weight: .bold))
+                            Text(event.title)
+                                .font(LVFont.sans(13, .medium))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(Theme.ink)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 36)
+                        .background(Theme.card, in: .capsule)
+                        .overlay(Capsule().stroke(Theme.border))
+                        .accessibilityLabel("종일 일정 \(event.title)")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     /// 묻지 않은 권한만: 허용하면 칸에 그 시간대 사진 · 일정이 놓인다. 거부했으면 설정 앱 안내 한 줄
