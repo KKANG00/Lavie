@@ -223,8 +223,10 @@ final class DayOrganizer {
                 switch OrganizeFailure.classify(error, isOnline: network.isOnline) {
                 case .offline:
                     // 연결이 끊겨 못 한 건 실패로 보지 않는다
+                    OrganizeLog.failed(cause: "offline", error)
                     entry.awaitingConnection = true
                 case .failed(let cause):
+                    OrganizeLog.failed(cause: cause.rawValue, error)
                     entry.organizeFailure = cause.rawValue
                     entry.organizeError = error.localizedDescription
                 }

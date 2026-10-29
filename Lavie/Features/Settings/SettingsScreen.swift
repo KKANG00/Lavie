@@ -44,6 +44,8 @@ struct SettingsScreen: View {
     /// 베타 기간용: 버전을 10번 누르면 오늘 정리 횟수를 0으로
     @State private var versionTaps = 0
     @State private var quotaResetDone = false
+    /// 버전을 길게 누르면 마지막 정리 실패 원인이 보인다 (TestFlight 기기 확인용)
+    @State private var showLastFailure = false
     private var sync: CloudSync { .shared }
 
     var body: some View {
@@ -198,8 +200,18 @@ struct SettingsScreen: View {
                     LabeledContent("버전", value: quotaResetDone ? "오늘 정리 횟수 초기화됨" : Self.versionText)
                         .contentShape(.rect)
                         .onTapGesture(perform: tapVersion)
+                        .onLongPressGesture { showLastFailure.toggle() }
                         .accessibilityIdentifier("settings.version")
                         .sensoryFeedback(.success, trigger: quotaResetDone) { _, done in done }
+                    if showLastFailure {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("마지막 정리 실패")
+                            Text(OrganizeLog.lastFailure ?? "없음")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                    }
                 } footer: {
                     Text("의견은 \(Self.feedbackEmail)로 메일이 가요. 쓴 기록은 같이 보내지 않아요.")
                 }

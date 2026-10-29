@@ -42,14 +42,16 @@ nonisolated struct ClaudeDayParser: DayParser {
 
     @concurrent func parse(prompt: String) async throws -> DayPatch {
         var lastError: Error = DayParserError.emptyResult
-        for _ in 0..<Self.maxAttempts {
+        for attempt in 1...Self.maxAttempts {
             do {
                 return try await withTimeout(Self.timeout) { try await parseOnce(prompt) }
             } catch is CancellationError {
                 throw CancellationError()
             } catch let error as ClaudeError where error.isCredentialProblem {
+                OrganizeLog.attemptFailed(attempt, error)
                 throw error
             } catch {
+                OrganizeLog.attemptFailed(attempt, error)
                 lastError = error
             }
         }
