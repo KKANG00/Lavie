@@ -46,6 +46,8 @@ struct SettingsScreen: View {
     @State private var quotaResetDone = false
     /// 버전을 길게 누르면 마지막 정리 실패 원인이 보인다 (TestFlight 기기 확인용)
     @State private var showLastFailure = false
+    @State private var probeResult: String?
+    @State private var probing = false
     private var sync: CloudSync { .shared }
 
     var body: some View {
@@ -207,6 +209,27 @@ struct SettingsScreen: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("마지막 정리 실패")
                             Text(OrganizeLog.lastFailure ?? "없음")
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("인증 응답 기록")
+                            Text(AttestTrace.entries.isEmpty ? "없음" : AttestTrace.entries.joined(separator: "\n"))
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                        }
+                        Button(probing ? "점검 중…" : "기기 인증 점검") {
+                            probing = true
+                            Task {
+                                probeResult = await AttestProbe.run()
+                                probing = false
+                            }
+                        }
+                        .disabled(probing)
+                        if let probeResult {
+                            Text(probeResult)
                                 .font(.caption.monospaced())
                                 .foregroundStyle(.secondary)
                                 .textSelection(.enabled)

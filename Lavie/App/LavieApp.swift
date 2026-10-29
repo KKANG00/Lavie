@@ -24,6 +24,8 @@ struct LavieApp: App {
         // 기기 확인용: -LVAttestProbe YES → App Attest 단계별 결과를 콘솔에
         AttestProbe.runIfRequested()
         #endif
+        // App Attest 인증 응답 코드 기록 (설정 › 버전 길게 누르기에서 본다)
+        AttestTrace.install()
         // 팁은 하루에 하나씩 (첫 기록 팁은 예외)
         try? Tips.configure([.displayFrequency(.daily)])
     }
