@@ -68,6 +68,7 @@ struct EmptyDayView: View {
         .padding(.bottom, 24)
         .onAppear(perform: reload)
         .onChange(of: date) { reload() }
+        .onPermissionsChange(perform: reload)
     }
 
     private func slotRow(_ slot: Slot, isActive: Bool) -> some View {

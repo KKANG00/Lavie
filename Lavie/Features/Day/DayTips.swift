@@ -67,3 +67,20 @@ struct ShareCardTip: Tip {
         #Rule(Self.$isEligible) { $0 == true }
     }
 }
+
+/// 첫 하루요약이 생긴 뒤: 하루요약 문장. 말투를 바꿀 수 있다고 알려 주고 바로 고르게 한다
+struct SummaryToneTip: Tip {
+    @Parameter static var hasSummary: Bool = false
+
+    static let changeActionID = "changeTone"
+
+    var title: Text { Text("하루요약 말투") }
+    var message: Text? { Text("요약 말투를 고를 수 있어요. 설정에서 바꿀 수 있어요.") }
+    var image: Image? { Image(systemName: "text.quote") }
+    var actions: [Action] { [Action(id: Self.changeActionID, title: "말투 고르기")] }
+    var options: [any TipOption] { [Tip.MaxDisplayCount(1)] }
+
+    var rules: [Rule] {
+        #Rule(Self.$hasSummary) { $0 == true }
+    }
+}

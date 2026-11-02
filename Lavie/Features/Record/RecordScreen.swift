@@ -150,6 +150,10 @@ struct RecordScreen: View {
             if plain != transcript { transcript = plain }
             scheduleHighlight()
         }
+        .onPermissionsChange {
+            calendar.load(for: date)
+            dayPhotos = PhotoLibrary.dayPhotos(for: date)
+        }
         .task {
             if rewrite == .keepText, let pending = entry?.pendingInput { transcript = pending }
             if rewrite == nil, transcript.isEmpty, let draft = RecordDraft.load(for: date) {

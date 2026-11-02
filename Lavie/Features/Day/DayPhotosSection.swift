@@ -88,6 +88,7 @@ struct DayPhotosSection: View {
         }
         .onAppear(perform: reload)
         .onChange(of: entry.date) { reload() }
+        .onPermissionsChange(perform: reload)
         .confirmationDialog("어느 블록에 붙일까요?", isPresented: .constant(target != nil), titleVisibility: .visible, presenting: target) { photo in
             ForEach(entry.orderedBlocks.filter { !$0.photos.contains { $0.localIdentifier == photo.localIdentifier } }) { block in
                 Button("\(block.slot.shortTitle) · \(block.text)") {
@@ -205,6 +206,10 @@ struct BlockPhotoPicker: View {
             Text("원본은 복사하지 않고 사진첩의 사진을 연결해요.")
         }
         .onAppear { dayPhotos = PhotoLibrary.dayPhotos(for: date) }
+        .onPermissionsChange {
+            access = PhotoLibrary.access
+            dayPhotos = PhotoLibrary.dayPhotos(for: date)
+        }
         .onChange(of: pickerItems) { _, items in
             let ids = items.compactMap(\.itemIdentifier)
             let picked = PhotoLibrary.photoRefs(for: ids)

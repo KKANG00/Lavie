@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import TipKit
 
 struct DaySummaryCard: View {
     @Bindable var entry: DayEntry
@@ -17,6 +18,9 @@ struct DaySummaryCard: View {
     @AppStorage(DayLayout.moodWeatherKey) private var showsMoodWeather = true
     @AppStorage(DayLayout.songKey) private var showsSong = true
     @AppStorage(DayLayout.specialRowKey) private var showsSpecialRow = true
+    @AppStorage(SummaryTone.key) private var summaryTone: SummaryTone = .default
+    @State private var showTonePicker = false
+    private let toneTip = SummaryToneTip()
 
     /// 하루 요약 → 기분 · 날씨 → 오늘의 음악을 한 장의 카드로 묶는다 (디자인 "오늘 섹션 A")
     var body: some View {
@@ -57,10 +61,30 @@ struct DaySummaryCard: View {
                 .lineSpacing(5)
                 .foregroundStyle(entry.summary == nil ? Theme.muted : Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .popoverTip(showsTips && entry.summary != nil ? toneTip : nil, arrowEdge: .top) { action in
+                    if action.id == SummaryToneTip.changeActionID {
+                        toneTip.invalidate(reason: .actionPerformed)
+                        showTonePicker = true
+                    }
+                }
         }
         .padding(.horizontal, 18)
         .padding(.top, 18)
         .padding(.bottom, 16)
+        .sheet(isPresented: $showTonePicker) {
+            NavigationStack {
+                SummaryTonePicker(tone: $summaryTone)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("완료") { showTonePicker = false }
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .task(id: entry.summary != nil) {
+            if entry.summary != nil { SummaryToneTip.hasSummary = true }
+        }
     }
 
     // MARK: - 기분

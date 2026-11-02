@@ -11,6 +11,7 @@ import Photos
 import StoreKit
 import SwiftData
 import SwiftUI
+import UserNotifications
 
 struct SettingsScreen: View {
     @Environment(\.modelContext) private var modelContext
@@ -38,6 +39,8 @@ struct SettingsScreen: View {
     @AppStorage(DailyReminder.enabledKey) private var reminderOn = false
     @AppStorage(DailyReminder.minutesKey) private var reminderMinutes = DailyReminder.defaultMinutes
     @State private var reminderDenied = false
+    /// 권한 줄을 다시 그리게 한다 (설정 앱에서 바꾸고 돌아왔을 때)
+    @State private var permissionTick = 0
     @State private var plus = PlusStore.shared
     @State private var showPlus = false
     @State private var showManage = false
@@ -114,6 +117,7 @@ struct SettingsScreen: View {
                     }
                 } header: {
                     Text("권한")
+                        .id(permissionTick)
                 } footer: {
                     Text("모두 선택이에요. 허용하지 않아도 글로 기록하고 정리할 수 있어요. 사진 원본은 밖으로 보내지 않고, 촬영 시각 · 대략적인 위치만 정리에 써요.")
                 }
@@ -241,6 +245,16 @@ struct SettingsScreen: View {
             }
             .task { weatherLegalURL = await WeatherFill.legalURL() }
             .task { await sync.refreshAccount() }
+            .onPermissionsChange {
+                permissionTick += 1
+                // 알림을 설정 앱에서 허용하고 돌아왔으면 안내를 거둔다
+                if reminderDenied {
+                    Task {
+                        let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+                        if status == .authorized { reminderDenied = false }
+                    }
+                }
+            }
             .navigationTitle("설정")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -409,8 +423,8 @@ private struct PermissionRow: View {
     }
 }
 
-/// 하루요약 말투 고르기: 이름 아래 예문을 보여줘서 고르기 전에 차이를 본다
-private struct SummaryTonePicker: View {
+/// 하루요약 말투 고르기: 이름 아래 예문을 보여줘서 고르기 전에 차이를 본다 (설정 · 하루요약 팁)
+struct SummaryTonePicker: View {
     @Binding var tone: SummaryTone
 
     var body: some View {
@@ -441,7 +455,7 @@ private struct SummaryTonePicker: View {
                     .accessibilityAddTraits(option == tone ? .isSelected : [])
                 }
             } footer: {
-                Text("하루요약 한 문장에만 적용돼요. 시간대별 기록 내용은 그대로예요.")
+                Text("다음 정리부터 적용돼요. 하루요약 한 문장에만 쓰이고, 시간대별 기록 내용은 그대로예요.")
             }
         }
         .navigationTitle("하루요약 말투")

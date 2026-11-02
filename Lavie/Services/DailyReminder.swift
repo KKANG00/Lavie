@@ -2,7 +2,8 @@
 //  DailyReminder.swift
 //  Lavie
 //
-//  "오늘 하루 남기기" 알림 (설정에서 켠 사람만). 기기 안 로컬 알림이라 서버 · 계정이 필요 없다.
+//  "오늘 하루 남기기" 알림. 온보딩에서 기본으로 켜 두고(시작하기를 누를 때 권한을 묻는다), 설정에서 끄거나 시각을 바꾼다.
+//  기기 안 로컬 알림이라 서버 · 계정이 필요 없다.
 //  날마다 하나씩 앞으로 7일치를 미리 걸고, 그날 이미 기록했으면 그날 알림은 빼 둔다.
 //  앱을 열 때 · 기록을 저장할 때 다시 건다.
 //
@@ -27,9 +28,15 @@ enum DailyReminder {
     /// 켤 때: 알림 권한을 묻고, 허용되면 건다. 거부되면 false
     @MainActor
     static func enable(in context: ModelContext) async -> Bool {
+        let granted = await requestPermission()
+        if granted { await reschedule(in: context) }
+        return granted
+    }
+
+    /// 권한만 묻고 켬 · 끔을 저장한다. 알림은 하루 화면이 열릴 때 건다 (온보딩: 저장소가 아직 안 열렸다)
+    static func requestPermission() async -> Bool {
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         UserDefaults.standard.set(granted, forKey: enabledKey)
-        if granted { await reschedule(in: context) }
         return granted
     }
 

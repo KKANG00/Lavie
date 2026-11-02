@@ -50,6 +50,7 @@ final class CalendarReminders {
     func requestAccess() async {
         let granted = (try? await store.requestFullAccessToEvents()) ?? false
         access = granted ? .granted : .denied
+        NotificationCenter.default.post(name: .permissionsChanged, object: nil)
     }
 
     /// 그 날짜의 일정. 종일 일정 먼저, 그다음 시작 시간 순
@@ -68,6 +69,8 @@ final class CalendarReminders {
             return
         }
         #endif
+        // 다른 쪽 · 설정 앱에서 바뀌었을 수 있어서 불러올 때마다 다시 읽는다
+        access = Self.currentAccess()
         guard access == .granted else { reminders = []; return }
         let start = date.startOfDay
         let predicate = store.predicateForEvents(withStart: start, end: start.adding(days: 1), calendars: nil)

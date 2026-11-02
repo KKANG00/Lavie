@@ -2,7 +2,7 @@
 //  OnboardingFlow.swift
 //  Lavie
 //
-//  첫 실행 온보딩 (디자인 C2): 1 환영 → 2 정리 미리보기 + 동의 → 3 iCloud · 잠금 · 권한 → 하루 탭(기록하기 안내).
+//  첫 실행 온보딩 (디자인 C2): 1 환영 → 2 정리 미리보기 + 동의 → 3 iCloud · 알림 · 잠금 · 권한 → 하루 탭(기록하기 안내).
 //  동의는 진짜 선택이다: "정리 없이 쓰기"를 골라도 앱을 그대로 쓸 수 있다(App Review 5.1.2(i)).
 //  권한은 여기서 묻지 않는다. 쓸 때 묻는다.
 //
@@ -176,13 +176,16 @@ struct OnboardingFlow: View {
     }
 }
 
-// MARK: - 3 iCloud · 잠금 · 권한
+// MARK: - 3 iCloud · 알림 · 잠금 · 권한
 
 private struct LockStep: View {
     var onFinish: () -> Void
 
     /// iCloud에 백업 (기본 켬). 마칠 때 CloudSync가 이 값으로 저장소를 연다
     @AppStorage(CloudSync.settingKey) private var iCloudOn = true
+    /// 매일 기록 알림 (기본 켬). 시작하기를 누를 때 권한을 묻고, 거부하면 꺼진 채로 둔다
+    @State private var reminderOn = true
+    @State private var isFinishing = false
     @State private var lock = AppLock.shared
     @State private var lockOn = AppLock.shared.isEnabled
     @State private var lockError: String?
@@ -202,6 +205,7 @@ private struct LockStep: View {
                     }
                     VStack(spacing: 10) {
                         iCloudCard
+                        reminderCard
                         lockCard
                     }
                     permissions
@@ -214,8 +218,9 @@ private struct LockStep: View {
             VStack(spacing: 6) {
                 PageDots(current: 2)
                 Color.clear.frame(height: 10)
-                Button("시작하기", action: onFinish)
+                Button("시작하기", action: finish)
                     .buttonStyle(PrimaryButtonStyle())
+                    .disabled(isFinishing)
             }
             .padding(.horizontal, 24)
             .padding(.top, 16)
@@ -247,6 +252,44 @@ private struct LockStep: View {
         .padding(14)
         .background(Theme.card, in: .rect(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
+    }
+
+    private var reminderCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "bell")
+                .font(.system(size: 20))
+                .foregroundStyle(Theme.ink2)
+                .frame(width: 22)
+            Toggle(isOn: $reminderOn) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("매일 밤 9시에 알림")
+                        .font(LVFont.sans(15, .semibold))
+                        .foregroundStyle(Theme.ink)
+                    Text("그날 기록했으면 울리지 않아요. 시각은 설정에서 바꿔요")
+                        .font(LVFont.sans(12))
+                        .foregroundStyle(Theme.muted)
+                }
+            }
+            .tint(Theme.ink)
+        }
+        .padding(14)
+        .background(Theme.card, in: .rect(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Theme.border))
+    }
+
+    /// 알림을 켜 뒀으면 여기서 권한을 묻고(바로 위 카드가 이유를 설명한다) 마친다
+    private func finish() {
+        guard reminderOn else {
+            UserDefaults.standard.set(false, forKey: DailyReminder.enabledKey)
+            onFinish()
+            return
+        }
+        isFinishing = true
+        Task {
+            _ = await DailyReminder.requestPermission()
+            isFinishing = false
+            onFinish()
+        }
     }
 
     private var lockCard: some View {

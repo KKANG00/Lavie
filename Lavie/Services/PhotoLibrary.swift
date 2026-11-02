@@ -22,7 +22,9 @@ enum PhotoLibrary {
     }
 
     static func requestAccess() async -> PhotoAccess {
-        map(await PHPhotoLibrary.requestAuthorization(for: .readWrite))
+        let access = map(await PHPhotoLibrary.requestAuthorization(for: .readWrite))
+        NotificationCenter.default.post(name: .permissionsChanged, object: nil)
+        return access
     }
 
     private static func map(_ status: PHAuthorizationStatus) -> PhotoAccess {
