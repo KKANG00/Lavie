@@ -61,7 +61,7 @@ Lavie/
 Config/       엔타이틀먼트, Info.plist(폰트 등록)
 LavieTests/   단위 테스트, 실제 API 테스트(ClaudeParserTests), 품질 평가(Eval/)
 relay/        장소 검색 중계(Cloudflare Worker). 배포는 relay/README.md
-docs/         기능 정리(FEATURES.md)
+docs/         기능 정리(FEATURES.md), App Store 문구(APPSTORE.md)
 ```
 
 ## 정리(AI) 동작에서 주의할 점
@@ -69,7 +69,7 @@ docs/         기능 정리(FEATURES.md)
 - 모델은 하루 전체가 아니라 **바뀐 것만**(DayPatch: add · update · remove) 돌려준다. 사용자가 고친 값은 덮어쓰지 않는다.
 - **`DayContext.instructions`의 예시는 키를 알파벳 순서 · 모든 필드로 쓴다.** 패키지가 스키마 키를 알파벳순으로 보내서 출력 순서가 그렇게 강제되는데, 예시 순서가 다르면 빈 응답이 잦다(첫 기록 약 30%). `DayPatch` · `BlockChange` 필드를 바꾸면 예시도 같이 맞출 것.
 - 빈 · 잘린 응답은 한 번 다시 시도한다(시도당 30초 제한).
-- 하루 정리는 **기기 날짜 기준 하루 3번**(`OrganizeQuota`). 결과가 붙은 성공만 세고, 횟수는 iCloud 키값 저장소(동기화를 끄거나 iCloud가 없으면 UserDefaults)에 둔다. 다 쓰면 원문만 저장(`awaitingQuota`)했다가 다음 날 실행 · 복귀 때 오래된 것부터 정리한다.
+- 하루 정리는 **기기 날짜 기준 하루 5번**(`OrganizeQuota`). 결과가 붙은 성공과 200자 이상인데 하루 기록이 아니라고 판단된 정리를 세고, 횟수는 iCloud 키값 저장소(동기화를 끄거나 iCloud가 없으면 UserDefaults)에 둔다. 다 쓰면 원문만 저장(`awaitingQuota`)했다가 다음 날 실행 · 복귀 때 오래된 것부터 정리한다.
 - 한 번 기록은 **1,000자까지**(`InputCheck.maxLength`). 넘으면 자르지 않고 정리를 막는다.
 
 ## 테스트
@@ -104,10 +104,11 @@ TEST_RUNNER_LAVIE_EVAL_PROMPTS=v1 TEST_RUNNER_LAVIE_EVAL_RUNS=3 \
 | `-didSeedSampleData YES` | 샘플 데이터를 넣지 않는다. 새로 설치하고 쓰면 기록이 하나도 없는 첫 실행 화면 |
 | `-LVSkipOnboarding YES` | 온보딩을 건너뛴다 (개발 빌드는 실행할 때마다 온보딩이 뜬다) |
 | `-LVShowTips YES` | 팁(TipKit)을 조건과 상관없이 모두 띄운다 |
+| `-LVShowToneTip YES` | 하루요약 말투 팁만 띄운다 |
 | `-LVHideTips YES` | 팁을 모두 숨긴다 (화면 캡처용) |
 | `-LVSeedRecord first` / `append` | 보고 있는 날에 지어낸 글을 기록하고 정리한다 (`append`는 시안의 하루에 더 기록하기). 실행마다 한 번 |
 | `-LVForceFailure 갈래` | 정리를 보내지 않고 실패시킨다: `ourSide`(우리 쪽 문제) · `badInput`(입력 문제) · `offline`(연결 끊김) · `capped`(오늘 정리 상한 도달) |
-| `-LVQuotaUsed N` | 오늘 정리를 N번 한 것으로 시작 (`2` → 한 번 남음, `3` → 상한) |
+| `-LVQuotaUsed N` | 오늘 정리를 N번 한 것으로 시작 (`4` → 한 번 남음, `5` → 상한) |
 | `-LVSlowOrganize N` | 정리를 N초 늦춘다 (10초 · 20초 뒤 바뀌는 "정리하고 있어요" 문구 확인용) |
 | `-LVQuotaOff YES` | 하루 정리 상한을 적용하지 않는다 (설정 › 개발용 "정리 상한 끄기") |
 | `-LVSimCloud YES` | 시뮬레이터에서도 iCloud 저장소로 연다 (iCloud 로그인 안 된 시뮬레이터에서 상태 문구 확인용) |
